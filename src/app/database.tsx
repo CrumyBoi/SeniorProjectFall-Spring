@@ -15,17 +15,50 @@ export default function DatabaseScreen() {
       setError(null);
 
       try {
-        const { data, error: supabaseError } = await supabase
-          .from('pg_tables')
-          .select('tablename')
-          .eq('schemaname', 'public');
+        const hasSupabaseConfig =
+          Boolean(process.env.EXPO_PUBLIC_SUPABASE_URL) &&
+          Boolean(process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY);
 
-        if (supabaseError) {
-          throw supabaseError;
+        if (!hasSupabaseConfig) {
+          throw new Error(
+            'Supabase environment variables are not configured. Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY.'
+          );
         }
 
-        const names = (data ?? []).map((row: { tablename: string }) => row.tablename).sort();
-        setTableNames(names);
+        const rpcNames = ['list_public_tables', 'get_public_tables'];
+        let names: string[] = [];
+        let lastRpcError: any = null;
+
+        for (const rpcName of rpcNames) {
+          const { data, error: rpcError } = await supabase.rpc(rpcName);
+
+          if (!rpcError) {
+            names = (data ?? [])
+              .map((row: any) => row?.tablename ?? row?.table_name ?? row)
+              .filter((value: any): value is string => typeof value === 'string' && value.length > 0);
+            break;
+          }
+
+          if (rpcError.message.includes('Could not find function')) {
+            lastRpcError = rpcError;
+            continue;
+          }
+
+          throw rpcError;
+        }
+
+        if (names.length === 0) {
+          if (lastRpcError) {
+            throw new Error(
+              'No public table listing function was found in Supabase. Add a SQL helper like: create or replace function public.list_public_tables() returns table(tablename text) language sql as $$ select table_name::text from information_schema.tables where table_schema = \'public\' and table_type = \'BASE TABLE\' order by table_name; $$;'
+            );
+          }
+
+          setTableNames([]);
+          return;
+        }
+
+        setTableNames(names.sort());
       } catch (err: any) {
         console.error('Error fetching tables:', err);
         setError(err?.message ?? 'Unable to load tables.');
