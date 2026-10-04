@@ -1,6 +1,8 @@
 import { Link } from 'expo-router';
-import { useCameraPermissions, CameraView } from 'expo-camera';
+import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Linking from 'expo-linking';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +11,43 @@ import { Spacing } from '@/constants/theme';
 
 export default function QRScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
+  const [scanMessage, setScanMessage] = useState('');
+  const [isOpeningLink, setIsOpeningLink] = useState(false);
+  const hasScannedRef = useRef(false);
+
+  const handleBarcodeScanned = async ({ data }: BarcodeScanningResult) => {
+    if (hasScannedRef.current) return;
+    hasScannedRef.current = true;
+
+    let scannedUrl: URL;
+    try {
+      scannedUrl = new URL(data);
+    } catch {
+      setScanMessage('This QR code does not contain a valid web link.');
+      return;
+    }
+
+    if (scannedUrl.protocol !== 'http:' && scannedUrl.protocol !== 'https:') {
+      setScanMessage('Only HTTP and HTTPS links can be opened.');
+      return;
+    }
+
+    setIsOpeningLink(true);
+    setScanMessage('Opening link...');
+    try {
+      await Linking.openURL(scannedUrl.toString());
+      setScanMessage('Link opened.');
+    } catch {
+      setScanMessage('Could not open this link.');
+    } finally {
+      setIsOpeningLink(false);
+    }
+  };
+
+  const scanAgain = () => {
+    hasScannedRef.current = false;
+    setScanMessage('');
+  };
 
   return (
     <LinearGradient
@@ -29,7 +68,12 @@ export default function QRScanScreen() {
           <ThemedText style={styles.title}>QR scanner</ThemedText>
           <View style={styles.scanFrame}>
             {permission?.granted ? (
-              <CameraView style={styles.camera} facing="back" />
+              <CameraView
+                style={styles.camera}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={handleBarcodeScanned}
+              />
             ) : (
               <View style={styles.permissionPrompt}>
                 <ThemedText style={styles.scanPrompt}>
@@ -53,6 +97,19 @@ export default function QRScanScreen() {
             <View style={styles.cornerTopRight} />
             <View style={styles.cornerBottomLeft} />
             <View style={styles.cornerBottomRight} />
+            {scanMessage !== '' && (
+              <View style={styles.scanFeedback}>
+                <ThemedText style={styles.scanPrompt}>{scanMessage}</ThemedText>
+                {!isOpeningLink && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={scanAgain}
+                    style={({ pressed }) => [styles.permissionButton, pressed && styles.buttonPressed]}>
+                    <ThemedText style={styles.buttonText}>Scan another code</ThemedText>
+                  </Pressable>
+                )}
+              </View>
+            )}
           </View>
         </View>
       </SafeAreaView>
@@ -121,6 +178,14 @@ const styles = StyleSheet.create({
   permissionPrompt: {
     flex: 1,
     padding: Spacing.four,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  scanFeedback: {
+    ...StyleSheet.absoluteFill,
+    padding: Spacing.four,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     justifyContent: 'center',
     alignItems: 'center',
     gap: Spacing.three,
