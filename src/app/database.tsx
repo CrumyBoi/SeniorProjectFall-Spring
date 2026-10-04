@@ -24,7 +24,7 @@ export default function DatabaseScreen() {
           throw supabaseError;
         }
 
-        const names = (data ?? []).map((row) => row.tablename).sort();
+        const names = (data ?? []).map((row: { tablename: string }) => row.tablename).sort();
         setTableNames(names);
       } catch (err: any) {
         console.error('Error fetching tables:', err);
