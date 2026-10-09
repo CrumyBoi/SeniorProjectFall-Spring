@@ -1,0 +1,263 @@
+import { Link } from 'expo-router';
+import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Linking from 'expo-linking';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+
+export default function QRScanScreen() {
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scanMessage, setScanMessage] = useState('');
+  const [isOpeningLink, setIsOpeningLink] = useState(false);
+  const hasScannedRef = useRef(false);
+
+  const handleBarcodeScanned = async ({ data }: BarcodeScanningResult) => {
+    if (hasScannedRef.current) return;
+    hasScannedRef.current = true;
+
+    let scannedUrl: URL;
+    try {
+      scannedUrl = new URL(data);
+    } catch {
+      setScanMessage('This QR code does not contain a valid web link.');
+      return;
+    }
+
+    if (scannedUrl.protocol !== 'http:' && scannedUrl.protocol !== 'https:') {
+      setScanMessage('Only HTTP and HTTPS links can be opened.');
+      return;
+    }
+
+    setIsOpeningLink(true);
+    setScanMessage('Opening link...');
+    try {
+      await Linking.openURL(scannedUrl.toString());
+      setScanMessage('Link opened.');
+    } catch {
+      setScanMessage('Could not open this link.');
+    } finally {
+      setIsOpeningLink(false);
+    }
+  };
+
+  const scanAgain = () => {
+    hasScannedRef.current = false;
+    setScanMessage('');
+  };
+
+  return (
+    <LinearGradient
+      colors={['#FF7A00', '#6d2803', '#000000']}
+      locations={[0, 0.48, 1]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.content}>
+          <Link href="/" asChild>
+            <Pressable accessibilityRole="button" style={styles.backButton}>
+              <ThemedText style={styles.backArrow}>&#8592;</ThemedText>
+              <ThemedText style={styles.backText}>Home</ThemedText>
+            </Pressable>
+          </Link>
+          <ThemedText style={styles.eyebrow}>KITFOX / QUICK SCAN</ThemedText>
+          <ThemedText style={styles.title}>QR scanner</ThemedText>
+          <View style={styles.scanFrame}>
+            {permission?.granted ? (
+              <CameraView
+                style={styles.camera}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={handleBarcodeScanned}
+              />
+            ) : (
+              <View style={styles.permissionPrompt}>
+                <ThemedText style={styles.scanPrompt}>
+                  {permission === null
+                    ? 'Checking camera permission...'
+                    : permission.canAskAgain
+                      ? 'Allow camera access to use the scanner.'
+                      : 'Camera access is blocked. Enable it in your device settings to scan.'}
+                </ThemedText>
+                {permission !== null && permission.canAskAgain && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => void requestPermission()}
+                    style={({ pressed }) => [styles.permissionButton, pressed && styles.buttonPressed]}>
+                    <ThemedText style={styles.buttonText}>Allow camera access</ThemedText>
+                  </Pressable>
+                )}
+              </View>
+            )}
+            <View style={styles.cornerTopLeft} />
+            <View style={styles.cornerTopRight} />
+            <View style={styles.cornerBottomLeft} />
+            <View style={styles.cornerBottomRight} />
+            {scanMessage !== '' && (
+              <View style={styles.scanFeedback}>
+                <ThemedText style={styles.scanPrompt}>{scanMessage}</ThemedText>
+                {!isOpeningLink && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={scanAgain}
+                    style={({ pressed }) => [styles.permissionButton, pressed && styles.buttonPressed]}>
+                    <ThemedText style={styles.buttonText}>Scan another code</ThemedText>
+                  </Pressable>
+                )}
+              </View>
+            )}
+          </View>
+        </View>
+      </SafeAreaView>
+    </LinearGradient>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  safeArea: {
+    flex: 1,
+    paddingHorizontal: Spacing.four,
+  },
+  content: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 440,
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backButton: {
+    position: 'absolute',
+    top: Spacing.three,
+    left: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    minHeight: 44,
+  },
+  backArrow: {
+    color: '#FF9A52',
+    fontSize: 22,
+  },
+  backText: {
+    color: '#F4F0E8',
+    fontSize: 15,
+  },
+  eyebrow: {
+    color: '#000000',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: Spacing.two,
+  },
+  title: {
+    color: '#F4F0E8',
+    fontSize: 30,
+    fontWeight: '700',
+    marginBottom: Spacing.four,
+  },
+  scanFrame: {
+    width: '100%',
+    aspectRatio: 1,
+    maxWidth: 340,
+    overflow: 'hidden',
+    borderRadius: 8,
+    backgroundColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  camera: {
+    ...StyleSheet.absoluteFill,
+  },
+  permissionPrompt: {
+    flex: 1,
+    padding: Spacing.four,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  scanFeedback: {
+    ...StyleSheet.absoluteFill,
+    padding: Spacing.four,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  cornerTopLeft: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 40,
+    height: 40,
+    borderLeftWidth: 4,
+    borderTopWidth: 4,
+    borderColor: '#F27B5B',
+    borderTopLeftRadius: 8,
+  },
+  cornerTopRight: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    width: 40,
+    height: 40,
+    borderRightWidth: 4,
+    borderTopWidth: 4,
+    borderColor: '#F27B5B',
+    borderTopRightRadius: 8,
+  },
+  cornerBottomLeft: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    width: 40,
+    height: 40,
+    borderLeftWidth: 4,
+    borderBottomWidth: 4,
+    borderColor: '#F27B5B',
+    borderBottomLeftRadius: 8,
+  },
+  cornerBottomRight: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 40,
+    height: 40,
+    borderRightWidth: 4,
+    borderBottomWidth: 4,
+    borderColor: '#F27B5B',
+    borderBottomRightRadius: 8,
+  },
+  scanPrompt: {
+    color: '#F4F0E8',
+    fontSize: 16,
+    lineHeight: 23,
+    textAlign: 'center',
+  },
+  permissionButton: {
+    minHeight: 48,
+    paddingHorizontal: Spacing.four,
+    borderRadius: 6,
+    backgroundColor: '#000000',
+    borderWidth: 1,
+    borderColor: '#F27B5B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  buttonPressed: {
+    opacity: 0.82,
+  },
+  buttonText: {
+    color: '#FF9A52',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+});
