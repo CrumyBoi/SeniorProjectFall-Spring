@@ -1,98 +1,217 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+import { Spacing } from '@/constants/theme';
 
 export default function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktop = Platform.OS === 'web' && width >= 768;
+
   return (
-    <ThemedView style={styles.container}>
+    <LinearGradient
+      colors={['#FF7A00', '#6d2803', '#000000']}
+      locations={[0, 0.48, 1]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
+        <View style={styles.content}>
+          <View style={styles.mark} accessibilityElementsHidden>
+            <View style={styles.finderTopLeft} />
+            <View style={styles.finderTopRight} />
+            <View style={styles.finderBottomLeft} />
+            <View style={styles.codeDotOne} />
+            <View style={styles.codeDotTwo} />
+            <View style={styles.codeDotThree} />
+            <View style={styles.codeDotFour} />
+          </View>
+
+          <ThemedText style={styles.eyebrow}>Kitfox landing page</ThemedText>
+          <ThemedText style={styles.title}>This page will be reworked with whatever text is wanted</ThemedText>
+          <ThemedText style={styles.description}>
+            Press the button below to open the QR scanner. 
           </ThemedText>
-        </ThemedView>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+          {isDesktop && (
+            <View style={styles.warning}>
+              <ThemedText style={styles.warningTitle}>If you're seeing this that means you're not on a phone.</ThemedText>
+              <ThemedText style={styles.warningText}>
+                This website is made for Mobile, because you will have to scan a QR code. Duh.
+              </ThemedText>
+            </View>
+          )}
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/qrscan')}
+            style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
+            <ThemedText style={styles.buttonText}>Open QR scanner</ThemedText>
+            <ThemedText style={styles.buttonArrow}>&#8594;</ThemedText>
+          </Pressable>
+        </View>
       </SafeAreaView>
-    </ThemedView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
     paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  },
+  content: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 440,
+    alignItems: 'center',
+    paddingVertical: Spacing.five,
+  },
+  mark: {
+    width: 76,
+    height: 76,
+    marginBottom: Spacing.five,
+    position: 'relative',
+  },
+  finderTopLeft: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 30,
+    height: 30,
+    borderWidth: 5,
+    borderColor: '#F4F0E8',
+    borderRadius: 4,
+  },
+  finderTopRight: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    width: 30,
+    height: 30,
+    borderWidth: 5,
+    borderColor: '#F4F0E8',
+    borderRadius: 4,
+  },
+  finderBottomLeft: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    width: 30,
+    height: 30,
+    borderWidth: 5,
+    borderColor: '#F4F0E8',
+    borderRadius: 4,
+  },
+  codeDotOne: {
+    position: 'absolute',
+    right: 2,
+    bottom: 2,
+    width: 11,
+    height: 11,
+    backgroundColor: '#F27B5B',
+    borderRadius: 2,
+  },
+  codeDotTwo: {
+    position: 'absolute',
+    right: 18,
+    bottom: 2,
+    width: 8,
+    height: 8,
+    backgroundColor: '#F4F0E8',
+    borderRadius: 2,
+  },
+  codeDotThree: {
+    position: 'absolute',
+    right: 2,
+    bottom: 18,
+    width: 8,
+    height: 8,
+    backgroundColor: '#F4F0E8',
+    borderRadius: 2,
+  },
+  codeDotFour: {
+    position: 'absolute',
+    right: 19,
+    bottom: 18,
+    width: 7,
+    height: 7,
+    backgroundColor: '#F27B5B',
+    borderRadius: 2,
+  },
+  eyebrow: {
+    color: '#000000',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: Spacing.three,
   },
   title: {
+    color: '#F4F0E8',
+    fontSize: 30,
+    fontWeight: '700',
+    lineHeight: 42,
     textAlign: 'center',
+    maxWidth: 380,
   },
-  code: {
-    textTransform: 'uppercase',
+  description: {
+    color: '#C0D1C8',
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
+    marginTop: Spacing.three,
+    maxWidth: 340,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  warning: {
+    width: '100%',
+    marginTop: Spacing.four,
+    padding: Spacing.three,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#D18A56',
+    backgroundColor: '#2A3930',
+  },
+  warningTitle: {
+    color: '#F4B27E',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  warningText: {
+    color: '#D4DCD6',
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: Spacing.one,
+  },
+  button: {
+    width: '100%',
+    minHeight: 56,
+    marginTop: Spacing.five,
+    paddingHorizontal: Spacing.four,
+    borderRadius: 6,
+    backgroundColor: '#000000',
+    borderWidth: 1,
+    borderColor: '#F27B5B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  buttonPressed: {
+    opacity: 0.82,
+  },
+  buttonText: {
+    color: '#FF9A52',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  buttonArrow: {
+    color: '#FF9A52',
+    fontSize: 19,
+    fontWeight: '700',
   },
 });

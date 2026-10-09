@@ -1,5 +1,15 @@
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
+# python virtual environment
+.venv/
+
+# python cache files
+__pycache__/
+*.pyc
+
+# pytest cache
+.pytest_cache/
+
 # dependencies
 node_modules/
 
