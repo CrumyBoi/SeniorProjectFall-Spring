@@ -2,7 +2,8 @@ import { Link } from 'expo-router';
 import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
-import { useRef, useState } from 'react';
+import * as Location from 'expo-location';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,7 +14,33 @@ export default function QRScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanMessage, setScanMessage] = useState('');
   const [isOpeningLink, setIsOpeningLink] = useState(false);
+  const [location, setLocation] = useState<Location.LocationObject | null>(null);
+  const [locationStatus, setLocationStatus] = useState('Requesting location permission...');
+  const hasRequestedLocationRef = useRef(false);
   const hasScannedRef = useRef(false);
+
+  useEffect(() => {
+    if (hasRequestedLocationRef.current) return;
+    hasRequestedLocationRef.current = true;
+
+    const getLocationOnce = async () => {
+      try {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (permission.status !== 'granted') {
+          setLocationStatus('Location permission was not granted.');
+          return;
+        }
+
+        const currentLocation = await Location.getCurrentPositionAsync({});
+        setLocation(currentLocation);
+        setLocationStatus('Your location is:');
+      } catch {
+        setLocationStatus('Could not get the current location.');
+      }
+    };
+
+    void getLocationOnce();
+  }, []);
 
   const handleBarcodeScanned = async ({ data }: BarcodeScanningResult) => {
     if (hasScannedRef.current) return;
@@ -111,6 +138,11 @@ export default function QRScanScreen() {
               </View>
             )}
           </View>
+          <ThemedText style={styles.locationText}>
+            {location
+              ? `${locationStatus} (${location.coords.latitude}, ${location.coords.longitude})`
+              : locationStatus}
+          </ThemedText>
         </View>
       </SafeAreaView>
     </LinearGradient>
@@ -238,6 +270,12 @@ const styles = StyleSheet.create({
     color: '#F4F0E8',
     fontSize: 16,
     lineHeight: 23,
+    textAlign: 'center',
+  },
+  locationText: {
+    color: '#F4F0E8',
+    fontSize: 13,
+    marginTop: Spacing.three,
     textAlign: 'center',
   },
   permissionButton: {
