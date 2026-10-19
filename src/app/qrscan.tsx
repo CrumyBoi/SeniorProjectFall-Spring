@@ -1,14 +1,17 @@
-import { Link } from 'expo-router';
-import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import * as Location from 'expo-location';
+import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+
+//for database injest
+import { supabase } from '@/lib/supabase';
 
 export default function QRScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -46,6 +49,11 @@ export default function QRScanScreen() {
     if (hasScannedRef.current) return;
     hasScannedRef.current = true;
 
+    if (!location) {
+      setScanMessage('Location not available yet.');
+      return;
+    }
+
     let scannedUrl: URL;
     try {
       scannedUrl = new URL(data);
@@ -59,13 +67,22 @@ export default function QRScanScreen() {
       return;
     }
 
-    setIsOpeningLink(true);
-    setScanMessage('Opening link...');
     try {
+      await saveScanEvent({
+        patientToken: data,
+        stationId: null,
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        status: 'scanned',
+      });
+
+      setIsOpeningLink(true);
+      setScanMessage('Opening link...');
       await Linking.openURL(scannedUrl.toString());
       setScanMessage('Link opened.');
-    } catch {
-      setScanMessage('Could not open this link.');
+    } catch (error) {
+      console.error('Failed to save scan event:', error);
+      setScanMessage('Could not save the scan event.');
     } finally {
       setIsOpeningLink(false);
     }
@@ -74,6 +91,37 @@ export default function QRScanScreen() {
   const scanAgain = () => {
     hasScannedRef.current = false;
     setScanMessage('');
+  };
+
+  // helper function to save sacn even in database
+  const saveScanEvent = async ({
+    patientToken,
+    stationId,
+    latitude,
+    longitude,
+    status,
+  }: {
+    patientToken: string;
+    stationId?: string | null;
+    latitude: number;
+    longitude: number;
+    status?: string;
+  }) => {
+    const { error } = await supabase.from('scan_events').insert([
+      {
+        event_id: crypto.randomUUID(),
+        station_id: stationId ?? null,
+        patient_token: patientToken,
+        server_timestamp: new Date().toISOString(),
+        latitude,
+        longitude,
+        status: status ?? 'scanned',
+        ticket_id: null,
+        failure_reason: null,
+      },
+    ]);
+
+    if (error) throw error;
   };
 
   return (
