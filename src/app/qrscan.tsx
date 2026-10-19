@@ -9,9 +9,64 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-
-//for database injest
 import { supabase } from '@/lib/supabase';
+
+const MAX_STATION_DISTANCE_METERS = 100;
+
+type StationLocationRow = {
+  station_id: string;
+  station_name: string;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+function getDistanceInMeters(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const earthRadiusMeters = 6371000;
+  const toRadians = (value: number) => (value * Math.PI) / 180;
+
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRadians(lat1)) *
+      Math.cos(toRadians(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return earthRadiusMeters * c;
+}
+
+async function findNearbyStation(
+  latitude: number,
+  longitude: number,
+  maxDistanceMeters = MAX_STATION_DISTANCE_METERS
+) {
+  const { data, error } = await supabase
+    .from('stations')
+    .select('station_id, station_name, latitude, longitude');
+
+  if (error) {
+    throw error;
+  }
+
+  const stations = (data ?? []) as StationLocationRow[];
+
+  let closestStation: StationLocationRow | null = null;
+  let closestDistance = Number.POSITIVE_INFINITY;
+
+  for (const station of stations) {
+    if (station.latitude == null || station.longitude == null) continue;
+
+    const distance = getDistanceInMeters(latitude, longitude, station.latitude, station.longitude);
+    if (distance <= maxDistanceMeters && distance < closestDistance) {
+      closestDistance = distance;
+      closestStation = station;
+    }
+  }
+
+  return closestStation;
+}
 
 export default function QRScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -45,12 +100,31 @@ export default function QRScanScreen() {
     void getLocationOnce();
   }, []);
 
+  const ensureLocationReady = async () => {
+    if (location) return location;
+
+    const permissionStatus = await Location.requestForegroundPermissionsAsync();
+    if (permissionStatus.status !== 'granted') {
+      setLocationStatus('Location permission was not granted.');
+      throw new Error('Location permission not granted');
+    }
+
+    const currentLocation = await Location.getCurrentPositionAsync({});
+    setLocation(currentLocation);
+    setLocationStatus('Your location is:');
+    return currentLocation;
+  };
+
   const handleBarcodeScanned = async ({ data }: BarcodeScanningResult) => {
     if (hasScannedRef.current) return;
     hasScannedRef.current = true;
 
-    if (!location) {
+    let currentLocation: Location.LocationObject;
+    try {
+      currentLocation = await ensureLocationReady();
+    } catch {
       setScanMessage('Location not available yet.');
+      hasScannedRef.current = false;
       return;
     }
 
@@ -68,21 +142,40 @@ export default function QRScanScreen() {
     }
 
     try {
+      const nearbyStation = await findNearbyStation(
+        currentLocation.coords.latitude,
+        currentLocation.coords.longitude,
+        MAX_STATION_DISTANCE_METERS
+      );
+
+      if (!nearbyStation) {
+        await saveScanEvent({
+          patientToken: data,
+          latitude: currentLocation.coords.latitude,
+          longitude: currentLocation.coords.longitude,
+          stationId: null,
+          status: 'out_of_range',
+        });
+
+        setScanMessage('This location is more than 100 meters from a valid station.');
+        return;
+      }
+
       await saveScanEvent({
         patientToken: data,
-        stationId: null,
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        status: 'scanned',
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+        stationId: nearbyStation.station_id,
+        status: 'scanned_at_station',
       });
 
       setIsOpeningLink(true);
-      setScanMessage('Opening link...');
+      setScanMessage(`Opening link from ${nearbyStation.station_name}...`);
       await Linking.openURL(scannedUrl.toString());
-      setScanMessage('Link opened.');
+      setScanMessage(`Link opened from ${nearbyStation.station_name}.`);
     } catch (error) {
-      console.error('Failed to save scan event:', error);
-      setScanMessage('Could not save the scan event.');
+      console.error('Failed to validate station scan:', error);
+      setScanMessage('Could not validate this scan location.');
     } finally {
       setIsOpeningLink(false);
     }
