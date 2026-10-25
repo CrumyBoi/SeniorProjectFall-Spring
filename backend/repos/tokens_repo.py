@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from db import supabase
 from schema import STATION_TOKENS, TokenCols as C, TokenStatus
 
-def create_token(station_id: str, token_hash: str, valid_days: int = 7):
+def create_token(station_id: str, token_hash: str, valid_days: int = 7) -> dict:
     now = datetime.now(timezone.utc)
     result = supabase.table(STATION_TOKENS).insert({
         C.STATION_ID: station_id,
@@ -16,18 +16,19 @@ def create_token(station_id: str, token_hash: str, valid_days: int = 7):
     }).execute()
     return result.data[0]
 
-def replace_active_tokens(station_id: str, new_token_id: str, exclude_id: str):
+def replace_other_active_tokens(station_id: str, new_token_id: str) -> None:
     now = datetime.now(timezone.utc).isoformat()
     supabase.table(STATION_TOKENS).update({
         C.STATUS: TokenStatus.REPLACED,
         C.VALID_TO: now,
         C.REPLACED_BY: new_token_id,
+        C.UPDATED_AT: now,
     }).eq(C.STATION_ID, station_id) \
       .eq(C.STATUS, TokenStatus.ACTIVE) \
-      .neq(C.ID, exclude_id) \
+      .neq(C.ID, new_token_id) \
       .execute()
 
-def get_valid_token(token_hash: str):
+def get_valid_token(token_hash: str) -> dict | None:
     now = datetime.now(timezone.utc).isoformat()
     result = supabase.table(STATION_TOKENS).select("*") \
         .eq(C.VALUE, token_hash) \
