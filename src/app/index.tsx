@@ -44,13 +44,15 @@ export default function HomeScreen() {
             </View>
           )}
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/qrscan')}
-            style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
-            <ThemedText style={styles.buttonText}>Open QR scanner</ThemedText>
-            <ThemedText style={styles.buttonArrow}>&#8594;</ThemedText>
-          </Pressable>
+          {!isDesktop && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/qrscan')}
+              style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
+              <ThemedText style={styles.buttonText}>Open QR scanner</ThemedText>
+              <ThemedText style={styles.buttonArrow}>&#8594;</ThemedText>
+            </Pressable>
+          )}
         </View>
       </SafeAreaView>
     </LinearGradient>
