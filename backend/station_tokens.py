@@ -6,8 +6,9 @@
 
 import hashlib
 import secrets
+from config import BASE_URL
 
-BASE_URL = "https://example.com"    # placeholder for web domain
+STATION_PATH = "/s"
 
 def generate_token() -> str:
     return secrets.token_urlsafe(32)
@@ -16,7 +17,7 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 def build_station_url(token: str) -> str:
-    return f"{BASE_URL}/s/{token}"
+    return f"{BASE_URL.rstrip('/')}{STATION_PATH}/{token}"
 
 def new_station_link() -> tuple[str, str]:
     token = generate_token()
