@@ -24,6 +24,42 @@ type Database = {
         };
         Relationships: [];
       };
+      scan_events: {
+        Row: {
+          event_id: string;
+          station_id: string;
+          patient_token: string;
+          server_timestamp: string;
+          latitude: number | null;
+          longitude: number | null;
+          status: string | null;
+          ticket_id: string | null;
+          failure_reason: string | null;
+        };
+        Insert: {
+          event_id?: string;
+          station_id: string;
+          patient_token: string;
+          server_timestamp?: string;
+          latitude?: number | null;
+          longitude?: number | null;
+          status?: string | null;
+          ticket_id?: string | null;
+          failure_reason?: string | null;
+        };
+        Update: {
+          event_id?: string;
+          station_id?: string;
+          patient_token?: string;
+          server_timestamp?: string;
+          latitude?: number | null;
+          longitude?: number | null;
+          status?: string | null;
+          ticket_id?: string | null;
+          failure_reason?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

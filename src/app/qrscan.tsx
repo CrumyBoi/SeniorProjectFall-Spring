@@ -1,7 +1,7 @@
-import { Link, useLocalSearchParams } from 'expo-router';
-import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getStationById, type Station } from '@/lib/stations';
+import { getSupabaseClient } from '@/lib/supabase';
 
 function getDistanceInMeters(
   firstLatitude: number,
@@ -95,6 +96,27 @@ export default function QRScanScreen() {
     void getLocationOnce();
   }, []);
 
+  const saveScanEvent = async (
+    patientToken: string,
+    currentStationId: string,
+    currentLocation: Location.LocationObject
+  ) => {
+    const { error } = await getSupabaseClient().from('scan_events').insert({
+      station_id: currentStationId,
+      patient_token: patientToken,
+      server_timestamp: new Date().toISOString(),
+      latitude: currentLocation.coords.latitude,
+      longitude: currentLocation.coords.longitude,
+      status: 'success',
+      ticket_id: null,
+      failure_reason: null,
+    });
+
+    if (error) {
+      throw error;
+    }
+  };
+
   const handleBarcodeScanned = async ({ data }: BarcodeScanningResult) => {
     if (hasScannedRef.current) return;
     hasScannedRef.current = true;
@@ -106,10 +128,14 @@ export default function QRScanScreen() {
       return;
     }
 
-    setScanMessage('Valid link found.');
-
     if (!stationId) {
       setStationLookupStatus('not-found');
+      setScanMessage('No station was found for this scan.');
+      return;
+    }
+
+    if (!location) {
+      setScanMessage('Location not available yet. Please wait a moment and scan again.');
       return;
     }
 
@@ -118,9 +144,23 @@ export default function QRScanScreen() {
       const result = await getStationById(stationId);
       setStation(result);
       setStationLookupStatus(result ? 'loaded' : 'not-found');
+
+      if (!result) {
+        setScanMessage('This station could not be found.');
+        return;
+      }
+
+      if (!locationVerified) {
+        setScanMessage('Scan failed: you must be within 100 meters of the station.');
+        return;
+      }
+
+      await saveScanEvent(data, stationId, location);
+      setScanMessage('Scan accepted and saved to the database.');
     } catch (error: unknown) {
-      console.error('Failed to retrieve station from Supabase.', error);
+      console.error('Failed to retrieve station from Supabase or save the scan.', error);
       setStationLookupStatus('error');
+      setScanMessage('This scan could not be recorded in the database.');
     }
   };
 
