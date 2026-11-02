@@ -1,6 +1,6 @@
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { Link, useLocalSearchParams } from 'expo-router';
+import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as Linking from 'expo-linking';
 import * as Location from 'expo-location';
 import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -9,73 +9,69 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { supabase } from '@/lib/supabase';
+import { getStationById, type Station } from '@/lib/stations';
 
-const MAX_STATION_DISTANCE_METERS = 100;
-
-type StationLocationRow = {
-  station_id: string;
-  station_name: string;
-  latitude: number | null;
-  longitude: number | null;
-};
-
-function getDistanceInMeters(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const earthRadiusMeters = 6371000;
-  const toRadians = (value: number) => (value * Math.PI) / 180;
-
-  const dLat = toRadians(lat2 - lat1);
-  const dLon = toRadians(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRadians(lat1)) *
-      Math.cos(toRadians(lat2)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return earthRadiusMeters * c;
-}
-
-async function findNearbyStation(
-  latitude: number,
-  longitude: number,
-  maxDistanceMeters = MAX_STATION_DISTANCE_METERS
+function getDistanceInMeters(
+  firstLatitude: number,
+  firstLongitude: number,
+  secondLatitude: number,
+  secondLongitude: number
 ) {
-  const { data, error } = await supabase
-    .from('stations')
-    .select('station_id, station_name, latitude, longitude');
+  const earthRadiusMeters = 6_371_000;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDifference = toRadians(secondLatitude - firstLatitude);
+  const longitudeDifference = toRadians(secondLongitude - firstLongitude);
+  const haversine =
+    Math.sin(latitudeDifference / 2) ** 2 +
+    Math.cos(toRadians(firstLatitude)) *
+      Math.cos(toRadians(secondLatitude)) *
+      Math.sin(longitudeDifference / 2) ** 2;
+  const clampedHaversine = Math.min(1, Math.max(0, haversine));
 
-  if (error) {
-    throw error;
-  }
-
-  const stations = (data ?? []) as StationLocationRow[];
-
-  let closestStation: StationLocationRow | null = null;
-  let closestDistance = Number.POSITIVE_INFINITY;
-
-  for (const station of stations) {
-    if (station.latitude == null || station.longitude == null) continue;
-
-    const distance = getDistanceInMeters(latitude, longitude, station.latitude, station.longitude);
-    if (distance <= maxDistanceMeters && distance < closestDistance) {
-      closestDistance = distance;
-      closestStation = station;
-    }
-  }
-
-  return closestStation;
+  return (
+    earthRadiusMeters *
+    2 *
+    Math.atan2(Math.sqrt(clampedHaversine), Math.sqrt(1 - clampedHaversine))
+  );
 }
 
 export default function QRScanScreen() {
+  const { stationId } = useLocalSearchParams<{ stationId?: string }>();
+  const [station, setStation] = useState<Station | null>(null);
+  const [stationLookupStatus, setStationLookupStatus] = useState<
+    'waiting' | 'loading' | 'loaded' | 'not-found' | 'error'
+  >(stationId ? 'waiting' : 'not-found');
   const [permission, requestPermission] = useCameraPermissions();
   const [scanMessage, setScanMessage] = useState('');
-  const [isOpeningLink, setIsOpeningLink] = useState(false);
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   const [locationStatus, setLocationStatus] = useState('Requesting location permission...');
   const hasRequestedLocationRef = useRef(false);
   const hasScannedRef = useRef(false);
+
+  const welcomeMessage = station
+    ? `Welcome to ${station.station_name}`
+    : stationLookupStatus === 'loading'
+      ? 'Loading station...'
+      : stationLookupStatus === 'waiting'
+        ? 'Scan a QR code to load station'
+        : stationLookupStatus === 'error'
+          ? 'Could not load station'
+          : 'No Station Found';
+
+  const locationVerified =
+    location !== null &&
+    station?.latitude !== null &&
+    station?.latitude !== undefined &&
+    station.longitude !== null &&
+    station.longitude !== undefined &&
+    Number.isFinite(station.latitude) &&
+    Number.isFinite(station.longitude) &&
+    getDistanceInMeters(
+      location.coords.latitude,
+      location.coords.longitude,
+      station.latitude,
+      station.longitude
+    ) <= 100;
 
   useEffect(() => {
     if (hasRequestedLocationRef.current) return;
@@ -130,60 +126,35 @@ export default function QRScanScreen() {
 
     let scannedUrl: URL;
     try {
-      scannedUrl = new URL(data);
+      new URL(data);
     } catch {
       setScanMessage('This QR code does not contain a valid web link.');
       return;
     }
 
-    if (scannedUrl.protocol !== 'http:' && scannedUrl.protocol !== 'https:') {
-      setScanMessage('Only HTTP and HTTPS links can be opened.');
+    setScanMessage('Valid link found.');
+
+    if (!stationId) {
+      setStationLookupStatus('not-found');
       return;
     }
 
+    setStationLookupStatus('loading');
     try {
-      const nearbyStation = await findNearbyStation(
-        currentLocation.coords.latitude,
-        currentLocation.coords.longitude,
-        MAX_STATION_DISTANCE_METERS
-      );
-
-      if (!nearbyStation) {
-        await saveScanEvent({
-          patientToken: data,
-          latitude: currentLocation.coords.latitude,
-          longitude: currentLocation.coords.longitude,
-          stationId: null,
-          status: 'out_of_range',
-        });
-
-        setScanMessage('This location is more than 100 meters from a valid station.');
-        return;
-      }
-
-      await saveScanEvent({
-        patientToken: data,
-        latitude: currentLocation.coords.latitude,
-        longitude: currentLocation.coords.longitude,
-        stationId: nearbyStation.station_id,
-        status: 'scanned_at_station',
-      });
-
-      setIsOpeningLink(true);
-      setScanMessage(`Opening link from ${nearbyStation.station_name}...`);
-      await Linking.openURL(scannedUrl.toString());
-      setScanMessage(`Link opened from ${nearbyStation.station_name}.`);
-    } catch (error) {
-      console.error('Failed to validate station scan:', error);
-      setScanMessage('Could not validate this scan location.');
-    } finally {
-      setIsOpeningLink(false);
+      const result = await getStationById(stationId);
+      setStation(result);
+      setStationLookupStatus(result ? 'loaded' : 'not-found');
+    } catch (error: unknown) {
+      console.error('Failed to retrieve station from Supabase.', error);
+      setStationLookupStatus('error');
     }
   };
 
   const scanAgain = () => {
     hasScannedRef.current = false;
     setScanMessage('');
+    setStation(null);
+    setStationLookupStatus(stationId ? 'waiting' : 'not-found');
   };
 
   // helper function to save sacn even in database
@@ -232,6 +203,7 @@ export default function QRScanScreen() {
               <ThemedText style={styles.backText}>Home</ThemedText>
             </Pressable>
           </Link>
+          <ThemedText style={styles.welcomeMessage}>{welcomeMessage}</ThemedText>
           <ThemedText style={styles.eyebrow}>KITFOX / QUICK SCAN</ThemedText>
           <ThemedText style={styles.title}>QR scanner</ThemedText>
           <View style={styles.scanFrame}>
@@ -268,14 +240,12 @@ export default function QRScanScreen() {
             {scanMessage !== '' && (
               <View style={styles.scanFeedback}>
                 <ThemedText style={styles.scanPrompt}>{scanMessage}</ThemedText>
-                {!isOpeningLink && (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={scanAgain}
-                    style={({ pressed }) => [styles.permissionButton, pressed && styles.buttonPressed]}>
-                    <ThemedText style={styles.buttonText}>Scan another code</ThemedText>
-                  </Pressable>
-                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={scanAgain}
+                  style={({ pressed }) => [styles.permissionButton, pressed && styles.buttonPressed]}>
+                  <ThemedText style={styles.buttonText}>Scan another code</ThemedText>
+                </Pressable>
               </View>
             )}
           </View>
@@ -284,6 +254,9 @@ export default function QRScanScreen() {
               ? `${locationStatus} (${location.coords.latitude}, ${location.coords.longitude})`
               : locationStatus}
           </ThemedText>
+          {locationVerified && (
+            <ThemedText style={styles.verifiedText}>Location Verified</ThemedText>
+          )}
         </View>
       </SafeAreaView>
     </LinearGradient>
@@ -322,6 +295,13 @@ const styles = StyleSheet.create({
   backText: {
     color: '#F4F0E8',
     fontSize: 15,
+  },
+  welcomeMessage: {
+    color: '#F4F0E8',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: Spacing.two,
+    textAlign: 'center',
   },
   eyebrow: {
     color: '#000000',
@@ -417,6 +397,13 @@ const styles = StyleSheet.create({
     color: '#F4F0E8',
     fontSize: 13,
     marginTop: Spacing.three,
+    textAlign: 'center',
+  },
+  verifiedText: {
+    color: '#8FE3A1',
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: Spacing.two,
     textAlign: 'center',
   },
   permissionButton: {
