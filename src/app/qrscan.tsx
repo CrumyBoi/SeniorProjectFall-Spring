@@ -1,14 +1,14 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getStationById, type Station } from '@/lib/stations';
+import { findNearbyStation, getAllStations, type Station } from '@/lib/stations';
 import { getSupabaseClient } from '@/lib/supabase';
 
 function getDistanceInMeters(
