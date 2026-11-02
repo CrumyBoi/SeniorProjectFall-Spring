@@ -1,8 +1,7 @@
-import { Link, useLocalSearchParams } from 'expo-router';
-import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getStationById, type Station } from '@/lib/stations';
+import { getSupabaseClient } from '@/lib/supabase';
 
 function getDistanceInMeters(
   firstLatitude: number,
@@ -171,7 +171,7 @@ export default function QRScanScreen() {
     longitude: number;
     status?: string;
   }) => {
-    const { error } = await supabase.from('scan_events').insert([
+    const { error } = await getSupabaseClient().from('scan_events').insert([
       {
         event_id: crypto.randomUUID(),
         station_id: stationId ?? null,
