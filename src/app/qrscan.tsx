@@ -1,15 +1,16 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { findNearbyStation, getAllStations, type Station } from '@/lib/stations';
+import { getStationById, type Station } from '@/lib/stations';
 import { getSupabaseClient } from '@/lib/supabase';
+import { validateAndRedeemTicket } from '@/lib/tickets';
 
 function getDistanceInMeters(
   firstLatitude: number,
@@ -121,16 +122,10 @@ export default function QRScanScreen() {
     if (hasScannedRef.current) return;
     hasScannedRef.current = true;
 
-    try {
-      new URL(data);
-    } catch {
-      setScanMessage('This QR code does not contain a valid web link.');
-      return;
-    }
+    const trimmedData = data.trim();
 
-    if (!stationId) {
-      setStationLookupStatus('not-found');
-      setScanMessage('No station was found for this scan.');
+    if (!trimmedData) {
+      setScanMessage('This QR code is empty.');
       return;
     }
 
@@ -139,28 +134,53 @@ export default function QRScanScreen() {
       return;
     }
 
-    setStationLookupStatus('loading');
     try {
-      const result = await getStationById(stationId);
-      setStation(result);
-      setStationLookupStatus(result ? 'loaded' : 'not-found');
+      const url = new URL(trimmedData);
+      if (url && stationId) {
+        setStationLookupStatus('loading');
+        try {
+          const result = await getStationById(stationId);
+          setStation(result);
+          setStationLookupStatus(result ? 'loaded' : 'not-found');
 
-      if (!result) {
-        setScanMessage('This station could not be found.');
-        return;
+          if (!result) {
+            setScanMessage('This station could not be found.');
+            return;
+          }
+
+          if (!locationVerified) {
+            setScanMessage('Scan failed: you must be within 100 meters of the station.');
+            return;
+          }
+
+          await saveScanEvent(trimmedData, stationId, location);
+          setScanMessage('Scan accepted and saved to the database.');
+          return;
+        } catch (error: unknown) {
+          console.error('Failed to retrieve station from Supabase or save the scan.', error);
+          setStationLookupStatus('error');
+          setScanMessage('This scan could not be recorded in the database.');
+          return;
+        }
       }
+    } catch {
+      // treated as a raw ticket code instead of a URL
+    }
 
-      if (!locationVerified) {
-        setScanMessage('Scan failed: you must be within 100 meters of the station.');
-        return;
-      }
+    try {
+      const result = await validateAndRedeemTicket({
+        ticketCode: trimmedData,
+        stationId: stationId ?? null,
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+      });
 
-      await saveScanEvent(data, stationId, location);
-      setScanMessage('Scan accepted and saved to the database.');
+      setScanMessage(`Ticket ${result.ticket_code} was redeemed successfully.`);
     } catch (error: unknown) {
-      console.error('Failed to retrieve station from Supabase or save the scan.', error);
-      setStationLookupStatus('error');
-      setScanMessage('This scan could not be recorded in the database.');
+      console.error('Ticket validation failed.', error);
+      setScanMessage(
+        error instanceof Error ? error.message : 'This ticket could not be validated.'
+      );
     }
   };
 

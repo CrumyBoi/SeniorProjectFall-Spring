@@ -60,6 +60,36 @@ type Database = {
         };
         Relationships: [];
       };
+      tickets: {
+        Row: {
+          ticket_id: string;
+          ticket_code: string;
+          status: string | null;
+          issued_at: string | null;
+          expires_at: string | null;
+          redeemed_at: string | null;
+          created_at: string | null;
+        };
+        Insert: {
+          ticket_id?: string;
+          ticket_code: string;
+          status?: string | null;
+          issued_at?: string | null;
+          expires_at?: string | null;
+          redeemed_at?: string | null;
+          created_at?: string | null;
+        };
+        Update: {
+          ticket_id?: string;
+          ticket_code?: string;
+          status?: string | null;
+          issued_at?: string | null;
+          expires_at?: string | null;
+          redeemed_at?: string | null;
+          created_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
