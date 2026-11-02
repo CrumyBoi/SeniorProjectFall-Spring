@@ -2,6 +2,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
+import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -95,10 +96,35 @@ export default function QRScanScreen() {
     void getLocationOnce();
   }, []);
 
+  const ensureLocationReady = async () => {
+    if (location) return location;
+
+    const permissionStatus = await Location.requestForegroundPermissionsAsync();
+    if (permissionStatus.status !== 'granted') {
+      setLocationStatus('Location permission was not granted.');
+      throw new Error('Location permission not granted');
+    }
+
+    const currentLocation = await Location.getCurrentPositionAsync({});
+    setLocation(currentLocation);
+    setLocationStatus('Your location is:');
+    return currentLocation;
+  };
+
   const handleBarcodeScanned = async ({ data }: BarcodeScanningResult) => {
     if (hasScannedRef.current) return;
     hasScannedRef.current = true;
 
+    let currentLocation: Location.LocationObject;
+    try {
+      currentLocation = await ensureLocationReady();
+    } catch {
+      setScanMessage('Location not available yet.');
+      hasScannedRef.current = false;
+      return;
+    }
+
+    let scannedUrl: URL;
     try {
       new URL(data);
     } catch {
@@ -129,6 +155,37 @@ export default function QRScanScreen() {
     setScanMessage('');
     setStation(null);
     setStationLookupStatus(stationId ? 'waiting' : 'not-found');
+  };
+
+  // helper function to save sacn even in database
+  const saveScanEvent = async ({
+    patientToken,
+    stationId,
+    latitude,
+    longitude,
+    status,
+  }: {
+    patientToken: string;
+    stationId?: string | null;
+    latitude: number;
+    longitude: number;
+    status?: string;
+  }) => {
+    const { error } = await supabase.from('scan_events').insert([
+      {
+        event_id: crypto.randomUUID(),
+        station_id: stationId ?? null,
+        patient_token: patientToken,
+        server_timestamp: new Date().toISOString(),
+        latitude,
+        longitude,
+        status: status ?? 'scanned',
+        ticket_id: null,
+        failure_reason: null,
+      },
+    ]);
+
+    if (error) throw error;
   };
 
   return (
