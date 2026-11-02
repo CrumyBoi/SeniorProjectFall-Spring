@@ -6,6 +6,7 @@ from fastapi import Cookie, HTTPException
 from station_tokens import hash_token
 from repos.tokens_repo import get_valid_token
 from repos.sessions_repo import create_session, get_valid_session
+from schema import TokenCols
 
 COOKIE_NAME = "station_session"
 SESSION_HOURS = 24
@@ -16,11 +17,12 @@ def activate_station(token: str) -> tuple[str, dict] | None:
     if record is None:
         return None
     raw_session = secrets.token_urlsafe(32)
-    session = create_session(record["station_id"], hash_token(raw_session), SESSION_HOURS)
+    session = create_session(record[TokenCols.STATION_ID], hash_token(raw_session), SESSION_HOURS)
     return raw_session, session
 
 def require_station(station_session: str | None = Cookie(default=None)) -> dict:
     # Dependency for any route that needs an activated station, returns the session row
+    # the parameter must match COOKIE_NAME, or FastAPI won't find the cookie
     if not station_session:
         raise HTTPException(status_code=401, detail="Station not activated")
     session = get_valid_session(hash_token(station_session))
