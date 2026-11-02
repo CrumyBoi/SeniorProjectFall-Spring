@@ -37,3 +37,19 @@ def get_valid_token(token_hash: str) -> dict | None:
         .gt(C.VALID_TO, now) \
         .limit(1).execute()
     return result.data[0] if result.data else None
+
+def get_latest_active_token(station_id: str) -> dict | None:
+    result = supabase.table(STATION_TOKENS).select("*") \
+        .eq(C.STATION_ID, station_id) \
+        .eq(C.STATUS, TokenStatus.ACTIVE) \
+        .order(C.VALID_FROM, desc=True) \
+        .limit(1).execute()
+    return result.data[0] if result.data else None
+
+def revoke_token(token_id: str) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    supabase.table(STATION_TOKENS).update({
+        C.STATUS: TokenStatus.REVOKED,
+        C.VALID_TO: now,
+        C.UPDATED_AT: now,
+    }).eq(C.ID, token_id).execute()

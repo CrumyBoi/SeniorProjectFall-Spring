@@ -26,6 +26,7 @@ class TokenCols:
 class TokenStatus:                   # TODO: confirm
     ACTIVE = "active"
     REPLACED = "replaced"
+    REVOKED = "revoked"
 
 class TicketCols:
     ID = "ticket_id"
