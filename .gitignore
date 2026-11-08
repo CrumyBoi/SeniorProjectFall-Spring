@@ -53,3 +53,11 @@ example
 # generated native folders
 /ios
 /android
+
+# local env files
+.env
+.env.*
+!.env.example
+
+# generated QR images contain live tokens
+qr_cache/
