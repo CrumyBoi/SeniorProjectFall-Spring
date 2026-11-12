@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getSupabaseClient } from '@/lib/supabase';
 
@@ -20,6 +20,17 @@ export default function AdminIndex() {
   const [events, setEvents] = useState<ScanEventRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const handleLogout = async () => {
+    const { error } = await getSupabaseClient().auth.signOut();
+
+    if (error) {
+      console.error('Logout failed:', error.message);
+      return;
+    }
+
+    router.replace('/login');
+  };
 
   useEffect(() => {
     const ensureAuthenticated = async () => {
@@ -55,6 +66,13 @@ export default function AdminIndex() {
 
   return (
     <View style={styles.container}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void handleLogout()}
+        style={({ pressed }) => [styles.logoutButton, pressed && styles.logoutButtonPressed]}>
+        <Text style={styles.logoutButtonText}>Logout</Text>
+      </Pressable>
+
       <Text style={styles.title}>Scan Events</Text>
 
       {loading ? (
@@ -91,6 +109,29 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
     backgroundColor: '#111827',
+  },
+  logoutButton: {
+    position: 'absolute',
+    top: 18,
+    right: 18,
+    zIndex: 10,
+    minWidth: 100,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#f9fafb',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoutButtonPressed: {
+    opacity: 0.8,
+  },
+  logoutButtonText: {
+    color: '#f3f4f6',
+    fontSize: 14,
+    fontWeight: '700',
   },
   title: {
     fontSize: 28,
