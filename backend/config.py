@@ -26,7 +26,7 @@ ENVIRONMENT = os.environ.get("ENVIRONMENT", "development")
 IS_PRODUCTION = ENVIRONMENT == "production"
 
 # cookies are Secure by default
-COOKIE_SECURE = os.environ.get("COOKIE_SECURE", STR(IS_PRODUCTION)).lower() == "true"
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", str(IS_PRODUCTION)).lower() == "true"
 
 # shared secret Epic sends in the X-API-Key header when requesting tickets
 # empty means ticket issuing is off
