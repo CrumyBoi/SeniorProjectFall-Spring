@@ -1,23 +1,27 @@
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ImageBackground, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 
 export default function HomeScreen() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const isDesktop = Platform.OS === 'web' && width >= 768;
 
   return (
-    <LinearGradient
-      colors={['#FF7A00', '#6d2803', '#000000']}
-      locations={[0, 0.48, 1]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.container}>
+    <ImageBackground
+      source={require('../../assets/images/landingpagebg.png')}
+      resizeMode="stretch"
+      style={[styles.container, { width, height }]}>
       <SafeAreaView style={styles.safeArea}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/login')}
+          style={({ pressed }) => [styles.adminLoginButton, pressed && styles.adminLoginButtonPressed]}>
+          <ThemedText style={styles.adminLoginButtonText}>Admin login</ThemedText>
+        </Pressable>
+
         <View style={styles.content}>
           <View style={styles.mark} accessibilityElementsHidden>
             <View style={styles.finderTopLeft} />
@@ -30,9 +34,9 @@ export default function HomeScreen() {
           </View>
 
           <ThemedText style={styles.eyebrow}>Kitfox landing page</ThemedText>
-          <ThemedText style={styles.title}>This page will be reworked with whatever text is wanted</ThemedText>
+          <ThemedText style={styles.title}>Welcome to the KitFox Station check-in</ThemedText>
           <ThemedText style={styles.description}>
-            Press the button below to open the QR scanner. 
+            Press the button below to open the QR scanner.
           </ThemedText>
 
           {isDesktop && (
@@ -55,7 +59,10 @@ export default function HomeScreen() {
           )}
         </View>
       </SafeAreaView>
-    </LinearGradient>
+      <ThemedText pointerEvents="none" style={styles.attribution}>
+        Assets provided by Tom Egan, Found on Figma.com
+      </ThemedText>
+    </ImageBackground>
   );
 }
 
@@ -67,6 +74,13 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
+  },
+  attribution: {
+    position: 'absolute',
+    left: Spacing.three,
+    bottom: Spacing.three,
+    color: '#C0D1C8',
+    fontSize: 12,
   },
   content: {
     alignSelf: 'center',
@@ -148,7 +162,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   eyebrow: {
-    color: '#000000',
+    color: '#ffffff',
     fontSize: 18,
     fontWeight: '700',
     marginBottom: Spacing.three,
@@ -176,7 +190,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#D18A56',
-    backgroundColor: '#2A3930',
+    backgroundColor: '#202522',
   },
   warningTitle: {
     color: '#F4B27E',
@@ -214,6 +228,29 @@ const styles = StyleSheet.create({
   buttonArrow: {
     color: '#FF9A52',
     fontSize: 19,
+    fontWeight: '700',
+  },
+  adminLoginButton: {
+    position: 'absolute',
+    top: 18,
+    right: 18,
+    zIndex: 10,
+    minWidth: 108,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#f9fafb',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adminLoginButtonPressed: {
+    opacity: 0.8,
+  },
+  adminLoginButtonText: {
+    color: '#f3f4f6',
+    fontSize: 14,
     fontWeight: '700',
   },
 });

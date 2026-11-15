@@ -1,9 +1,8 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ImageBackground, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -36,6 +35,7 @@ function getDistanceInMeters(
 }
 
 export default function QRScanScreen() {
+  const { width, height } = useWindowDimensions();
   const { stationId } = useLocalSearchParams<{ stationId?: string }>();
   const [station, setStation] = useState<Station | null>(null);
   const [stationLookupStatus, setStationLookupStatus] = useState<
@@ -189,12 +189,10 @@ export default function QRScanScreen() {
   };
 
   return (
-    <LinearGradient
-      colors={['#FF7A00', '#6d2803', '#000000']}
-      locations={[0, 0.48, 1]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.container}>
+    <ImageBackground
+      source={require('../../assets/images/qrscanbg.png')}
+      resizeMode="stretch"
+      style={[styles.container, { width, height }]}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.content}>
           <Link href="/" asChild>
@@ -259,7 +257,7 @@ export default function QRScanScreen() {
           )}
         </View>
       </SafeAreaView>
-    </LinearGradient>
+    </ImageBackground>
   );
 }
 
@@ -395,7 +393,7 @@ const styles = StyleSheet.create({
   },
   locationText: {
     color: '#F4F0E8',
-    fontSize: 13,
+    fontSize: 18,
     marginTop: Spacing.three,
     textAlign: 'center',
   },
@@ -423,7 +421,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: '#FF9A52',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
   },
 });
