@@ -58,3 +58,8 @@ def test_lost_race_is_reported_as_already_redeemed(fakes):
 def test_location_is_optional(fakes):
     fakes["lookup"].return_value = ticket()
     assert scans.process_scan("station-1", "x" * 43, None, None, None)["success"] is True
+
+def test_logging_failure_does_not_change_the_result(fakes):
+    fakes["lookup"].return_value = ticket()
+    fakes["log"].side_effect = RuntimeError("database down")
+    assert scan()["success"] is True
