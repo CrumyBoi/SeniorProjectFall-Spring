@@ -247,11 +247,13 @@ export default function QRScanScreen() {
               </View>
             )}
           </View>
-          <ThemedText style={styles.locationText}>
-            {location
-              ? `${locationStatus} (${location.coords.latitude}, ${location.coords.longitude})`
-              : locationStatus}
-          </ThemedText>
+          <View style={styles.locationContainer}>
+            <ThemedText style={styles.locationText}>
+              {location
+                ? `${locationStatus} (${location.coords.latitude}, ${location.coords.longitude})`
+                : locationStatus}
+            </ThemedText>
+          </View>
           {locationVerified && (
             <ThemedText style={styles.verifiedText}>Location Verified</ThemedText>
           )}
@@ -391,10 +393,16 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     textAlign: 'center',
   },
+  locationContainer: {
+    marginTop: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 12,
+    backgroundColor: '#666666',
+  },
   locationText: {
     color: '#F4F0E8',
     fontSize: 18,
-    marginTop: Spacing.three,
     textAlign: 'center',
   },
   verifiedText: {

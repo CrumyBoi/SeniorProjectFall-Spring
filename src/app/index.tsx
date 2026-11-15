@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   },
   description: {
     color: '#C0D1C8',
-    fontSize: 16,
+    fontSize: 18,
     lineHeight: 24,
     textAlign: 'center',
     marginTop: Spacing.three,
