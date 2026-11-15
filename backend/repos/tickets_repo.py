@@ -12,20 +12,22 @@ def create_ticket(ticket_hash: str, expires_at: str) -> dict:
     }).execute()
     return result.data[0]
 
-def get_valid_ticket(ticket_hash: str) -> dict | None:
-    now = datetime.now(timezone.utc).isoformat()
+def get_ticket_by_hash(ticket_hash: str) -> dict | None:
+    # any status, so the scan logic can explain why a ticket was rejected
     result = supabase.table(TICKETS).select("*") \
-        .eq(C.CODE, ticket_hash) \
-        .eq(C.STATUS, TicketStatus.ISSUED) \
-        .is_(C.REDEEMED_AT, "null") \
-        .gt(C.EXPIRES_AT, now) \
-        .limit(1).execute()
+        .eq(C.CODE, ticket_hash).limit(1).execute()
     return result.data[0] if result.data else None
 
 def redeem_ticket(ticket_id: str) -> bool:
-    """Atomic: only succeeds if the ticket is still unredeemed. Returns True if this call redeemed it."""
+    # atomic: the update only matches a ticket that is still issued, unredeemed, and unexpired
+    # returns True only for the one call that actually redeemed it
+    now = datetime.now(timezone.utc).isoformat()
     result = supabase.table(TICKETS).update({
         C.STATUS: TicketStatus.REDEEMED,
-        C.REDEEMED_AT: datetime.now(timezone.utc).isoformat(),
-    }).eq(C.ID, ticket_id).is_(C.REDEEMED_AT, "null").execute()
+        C.REDEEMED_AT: now,
+    }).eq(C.ID, ticket_id) \
+      .eq(C.STATUS, TicketStatus.ISSUED) \
+      .is_(C.REDEEMED_AT, "null") \
+      .gt(C.EXPIRES_AT, now) \
+      .execute()
     return bool(result.data)
