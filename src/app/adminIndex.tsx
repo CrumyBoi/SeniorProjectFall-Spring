@@ -21,6 +21,15 @@ export default function AdminIndex() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const stationCounts = events.reduce<Record<string, number>>((acc, event) => {
+    const key = event.station_id ?? 'unknown';
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  const sortedStationCounts = Object.entries(stationCounts).sort((a, b) => b[1] - a[1]);
+  const maxCount = Math.max(1, ...sortedStationCounts.map(([, count]) => count));
+
   const handleLogout = async () => {
     const { error } = await getSupabaseClient().auth.signOut();
 
@@ -81,6 +90,30 @@ export default function AdminIndex() {
         <Text style={styles.error}>{error}</Text>
       ) : (
         <ScrollView style={styles.list}>
+          <View style={styles.summaryCard}>
+            <Text style={styles.sectionTitle}>Scans by station</Text>
+            {sortedStationCounts.length === 0 ? (
+              <Text style={styles.message}>No station data yet.</Text>
+            ) : (
+              sortedStationCounts.map(([stationId, count]) => (
+                <View key={stationId} style={styles.barRow}>
+                  <Text style={styles.stationLabel}>{stationId}</Text>
+                  <View style={styles.barTrack}>
+                    <View
+                      style={[
+                        styles.barFill,
+                        {
+                          width: `${(count / maxCount) * 100}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.stationCount}>{count}</Text>
+                </View>
+              ))
+            )}
+          </View>
+
           {events.length === 0 ? (
             <Text style={styles.message}>No events found.</Text>
           ) : (
@@ -138,6 +171,49 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#f9fafb',
     marginBottom: 16,
+  },
+  summaryCard: {
+    backgroundColor: '#1f2937',
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#374151',
+  },
+  sectionTitle: {
+    color: '#f9fafb',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 12,
+  },
+  barRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  stationLabel: {
+    color: '#d1d5db',
+    width: 90,
+    fontSize: 12,
+  },
+  barTrack: {
+    flex: 1,
+    height: 10,
+    backgroundColor: '#374151',
+    borderRadius: 999,
+    overflow: 'hidden',
+    marginRight: 10,
+  },
+  barFill: {
+    height: '100%',
+    backgroundColor: '#f97316',
+    borderRadius: 999,
+  },
+  stationCount: {
+    color: '#f9fafb',
+    fontWeight: '700',
+    width: 24,
+    textAlign: 'right',
   },
   message: {
     color: '#d1d5db',
