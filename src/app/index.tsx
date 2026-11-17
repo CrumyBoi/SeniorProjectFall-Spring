@@ -15,6 +15,13 @@ export default function HomeScreen() {
       resizeMode="stretch"
       style={[styles.container, { width, height }]}>
       <SafeAreaView style={styles.safeArea}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/login')}
+          style={({ pressed }) => [styles.adminLoginButton, pressed && styles.adminLoginButtonPressed]}>
+          <ThemedText style={styles.adminLoginButtonText}>Admin login</ThemedText>
+        </Pressable>
+
         <View style={styles.content}>
           <View style={styles.mark} accessibilityElementsHidden>
             <View style={styles.finderTopLeft} />
@@ -25,12 +32,13 @@ export default function HomeScreen() {
             <View style={styles.codeDotThree} />
             <View style={styles.codeDotFour} />
           </View>
-
-          <ThemedText style={styles.eyebrow}>Kitfox landing page</ThemedText>
-          <ThemedText style={styles.title}>Welcome to the KitFox Station check-in</ThemedText>
-          <ThemedText style={styles.description}>
-            Press the button below to open the QR scanner. 
-          </ThemedText>
+          <View style={[styles.textCard, styles.locationCard]}>
+            <ThemedText style={styles.eyebrow}>Kitfox landing page</ThemedText>
+            <ThemedText style={styles.title}>Welcome to the KitFox Station check-in</ThemedText>
+            <ThemedText style={styles.description}>
+              Press the button below to open the QR scanner.
+            </ThemedText>
+          </View>
 
           {isDesktop && (
             <View style={styles.warning}>
@@ -154,8 +162,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#F27B5B',
     borderRadius: 2,
   },
+  textCard: {
+    width: '100%',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+  },
+  headingCard: {
+    marginBottom: Spacing.four,
+  },
+  locationCard: {
+    marginTop: Spacing.three,
+  },
   eyebrow: {
-    color: '#ffffff',
+    color: '#FF9A52',
     fontSize: 18,
     fontWeight: '700',
     marginBottom: Spacing.three,
@@ -221,6 +243,29 @@ const styles = StyleSheet.create({
   buttonArrow: {
     color: '#FF9A52',
     fontSize: 19,
+    fontWeight: '700',
+  },
+  adminLoginButton: {
+    position: 'absolute',
+    top: 18,
+    right: 18,
+    zIndex: 10,
+    minWidth: 108,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#f9fafb',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  adminLoginButtonPressed: {
+    opacity: 0.8,
+  },
+  adminLoginButtonText: {
+    color: '#f3f4f6',
+    fontSize: 14,
     fontWeight: '700',
   },
 });

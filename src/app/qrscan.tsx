@@ -190,8 +190,9 @@ export default function QRScanScreen() {
 
   return (
     <ImageBackground
-      source={require('../../assets/images/qrscanbg.png')}
+      source={require('../../assets/images/landingpagebg.png')}
       resizeMode="stretch"
+      imageStyle={styles.backgroundImage}
       style={[styles.container, { width, height }]}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.content}>
@@ -201,9 +202,11 @@ export default function QRScanScreen() {
               <ThemedText style={styles.backText}>Home</ThemedText>
             </Pressable>
           </Link>
-          <ThemedText style={styles.welcomeMessage}>{welcomeMessage}</ThemedText>
-          <ThemedText style={styles.eyebrow}>KITFOX / QUICK SCAN</ThemedText>
-          <ThemedText style={styles.title}>QR scanner</ThemedText>
+          <View style={[styles.textCard, styles.headingCard]}>
+            <ThemedText style={styles.welcomeMessage}>{welcomeMessage}</ThemedText>
+            <ThemedText style={styles.eyebrow}>KITFOX / QUICK SCAN</ThemedText>
+            <ThemedText style={styles.title}>QR Scanner</ThemedText>
+          </View>
           <View style={styles.scanFrame}>
             {permission?.granted ? (
               <CameraView
@@ -247,7 +250,7 @@ export default function QRScanScreen() {
               </View>
             )}
           </View>
-          <View style={styles.locationContainer}>
+          <View style={[styles.textCard, styles.locationCard]}>
             <ThemedText style={styles.locationText}>
               {location
                 ? `${locationStatus} (${location.coords.latitude}, ${location.coords.longitude})`
@@ -264,6 +267,9 @@ export default function QRScanScreen() {
 }
 
 const styles = StyleSheet.create({
+  backgroundImage: {
+    transform: [{ scaleX: -1 }],
+  },
   container: {
     flex: 1,
   },
@@ -278,6 +284,20 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  textCard: {
+    width: '100%',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+  },
+  headingCard: {
+    marginBottom: Spacing.four,
+  },
+  locationCard: {
+    marginTop: Spacing.three,
   },
   backButton: {
     position: 'absolute',
@@ -300,20 +320,17 @@ const styles = StyleSheet.create({
     color: '#F4F0E8',
     fontSize: 18,
     fontWeight: '700',
-    marginBottom: Spacing.two,
     textAlign: 'center',
   },
   eyebrow: {
-    color: '#000000',
+    color: '#FF9A52',
     fontSize: 18,
     fontWeight: '700',
-    marginBottom: Spacing.two,
   },
   title: {
     color: '#F4F0E8',
-    fontSize: 30,
+    fontSize: 25,
     fontWeight: '700',
-    marginBottom: Spacing.four,
   },
   scanFrame: {
     width: '100%',
