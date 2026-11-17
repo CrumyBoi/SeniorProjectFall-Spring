@@ -18,11 +18,17 @@ type ScanEventRow = {
 
 export default function AdminIndex() {
   const [events, setEvents] = useState<ScanEventRow[]>([]);
+  const [stationNames, setStationNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const getStationLabel = (stationId: string | null) => {
+    if (!stationId) return 'Unknown station';
+    return stationNames[stationId] ?? stationId;
+  };
+
   const stationCounts = events.reduce<Record<string, number>>((acc, event) => {
-    const key = event.station_id ?? 'unknown';
+    const key = getStationLabel(event.station_id);
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {});
@@ -53,6 +59,20 @@ export default function AdminIndex() {
       }
 
       try {
+        const { data: stationData, error: stationError } = await getSupabaseClient()
+          .from('stations')
+          .select('station_id, station_name');
+
+        if (stationError) {
+          throw stationError;
+        }
+
+        const names = (stationData ?? []).reduce<Record<string, string>>((acc, station) => {
+          acc[station.station_id] = station.station_name;
+          return acc;
+        }, {});
+        setStationNames(names);
+
         const { data, error } = await getSupabaseClient()
           .from('scan_events')
           .select('*')
@@ -126,14 +146,14 @@ export default function AdminIndex() {
             events.map((event) => (
               <View key={event.event_id} style={styles.eventCard}>
                 <Text style={styles.eventTitle}>Event: {event.event_id}</Text>
-                <Text>Station: {event.station_id ?? 'unknown'}</Text>
-                <Text>Token: {event.patient_token ?? 'n/a'}</Text>
-                <Text>Status: {event.status ?? 'unknown'}</Text>
-                <Text>Timestamp: {event.server_timestamp ?? 'n/a'}</Text>
-                <Text>Latitude: {event.latitude ?? 'n/a'}</Text>
-                <Text>Longitude: {event.longitude ?? 'n/a'}</Text>
-                <Text>Ticket: {event.ticket_id ?? 'n/a'}</Text>
-                <Text>Failure: {event.failure_reason ?? 'n/a'}</Text>
+                <Text style={styles.eventDetail}>Station: {getStationLabel(event.station_id)}</Text>
+                <Text style={styles.eventDetail}>Token: {event.patient_token ?? 'n/a'}</Text>
+                <Text style={styles.eventDetail}>Status: {event.status ?? 'unknown'}</Text>
+                <Text style={styles.eventDetail}>Timestamp: {event.server_timestamp ?? 'n/a'}</Text>
+                <Text style={styles.eventDetail}>Latitude: {event.latitude ?? 'n/a'}</Text>
+                <Text style={styles.eventDetail}>Longitude: {event.longitude ?? 'n/a'}</Text>
+                <Text style={styles.eventDetail}>Ticket: {event.ticket_id ?? 'n/a'}</Text>
+                <Text style={styles.eventDetail}>Failure: {event.failure_reason ?? 'n/a'}</Text>
               </View>
             ))
           )}
@@ -261,5 +281,10 @@ const styles = StyleSheet.create({
     color: '#f9fafb',
     fontWeight: '700',
     marginBottom: 6,
+  },
+  eventDetail: {
+    color: '#d1d5db',
+    fontSize: 14,
+    marginBottom: 4,
   },
 });
