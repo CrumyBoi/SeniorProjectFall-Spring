@@ -95,22 +95,28 @@ export default function AdminIndex() {
             {sortedStationCounts.length === 0 ? (
               <Text style={styles.message}>No station data yet.</Text>
             ) : (
-              sortedStationCounts.map(([stationId, count]) => (
-                <View key={stationId} style={styles.barRow}>
-                  <Text style={styles.stationLabel}>{stationId}</Text>
-                  <View style={styles.barTrack}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          width: `${(count / maxCount) * 100}%`,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={styles.stationCount}>{count}</Text>
+              <>
+                <View style={styles.chartHeaderRow}>
+                  <Text style={styles.chartHeaderLeft}>Station</Text>
+                  <Text style={styles.chartHeaderRight}>Scans</Text>
                 </View>
-              ))
+                {sortedStationCounts.map(([stationId, count]) => (
+                  <View key={stationId} style={styles.barRow}>
+                    <Text style={styles.stationLabel}>{stationId}</Text>
+                    <View style={styles.barTrack}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            width: `${(count / maxCount) * 100}%`,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text style={styles.stationCount}>{count}</Text>
+                  </View>
+                ))}
+              </>
             )}
           </View>
 
@@ -186,6 +192,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 12,
   },
+  chartHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    paddingHorizontal: 2,
+  },
+  chartHeaderLeft: {
+    color: '#9ca3af',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  chartHeaderRight: {
+    color: '#9ca3af',
+    fontSize: 12,
+    fontWeight: '600',
+  },
   barRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -195,10 +217,11 @@ const styles = StyleSheet.create({
     color: '#d1d5db',
     width: 90,
     fontSize: 12,
+    fontWeight: '600',
   },
   barTrack: {
     flex: 1,
-    height: 10,
+    height: 12,
     backgroundColor: '#374151',
     borderRadius: 999,
     overflow: 'hidden',
