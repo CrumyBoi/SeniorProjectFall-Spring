@@ -2,7 +2,14 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import * as Location from 'expo-location';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ImageBackground, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  ImageBackground,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -45,8 +52,12 @@ export default function QRScanScreen() {
   const [scanMessage, setScanMessage] = useState('');
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   const [locationStatus, setLocationStatus] = useState('Requesting location permission...');
+  const [activationToken, setActivationToken] = useState<string | null>(null);
+  const [checkedIn, setCheckedIn] = useState(false);
+  const [sessionCheckComplete, setSessionCheckComplete] = useState(Platform.OS !== 'web');
   const hasRequestedLocationRef = useRef(false);
   const hasScannedRef = useRef(false);
+  const hasActivationRequestRef = useRef(false);
 
   const welcomeMessage = station
     ? `Welcome to ${station.station_name}`
@@ -72,6 +83,75 @@ export default function QRScanScreen() {
       station.latitude,
       station.longitude
     ) <= 100;
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return;
+    }
+
+    let cancelled = false;
+    const checkStationSession = async () => {
+      try {
+        const response = await fetch('/api/station/me', {
+          credentials: 'include',
+        });
+
+        if (response.status !== 401 && !response.ok) {
+          throw new Error(`Station session check failed with status ${response.status}.`);
+        }
+
+        if (!cancelled) {
+          setCheckedIn(response.ok);
+          setSessionCheckComplete(true);
+        }
+      } catch (error: unknown) {
+        console.error('Failed to check the station session.', error);
+        if (!cancelled) setSessionCheckComplete(true);
+      }
+    };
+
+    void checkStationSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      Platform.OS !== 'web' ||
+      !sessionCheckComplete ||
+      !locationVerified ||
+      !activationToken ||
+      checkedIn ||
+      hasActivationRequestRef.current
+    ) {
+      return;
+    }
+
+    hasActivationRequestRef.current = true;
+    const activateStation = async () => {
+      try {
+        const response = await fetch('/api/station/activate', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: activationToken }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Station activation failed with status ${response.status}.`);
+        }
+
+        setCheckedIn(true);
+      } catch (error: unknown) {
+        console.error('Failed to activate the station session.', error);
+        setScanMessage('Location verified, but check-in could not be completed.');
+        hasActivationRequestRef.current = false;
+      }
+    };
+
+    void activateStation();
+  }, [activationToken, checkedIn, locationVerified, sessionCheckComplete]);
 
   useEffect(() => {
     if (hasRequestedLocationRef.current) return;
@@ -115,9 +195,8 @@ export default function QRScanScreen() {
     if (hasScannedRef.current) return;
     hasScannedRef.current = true;
 
-    let currentLocation: Location.LocationObject;
     try {
-      currentLocation = await ensureLocationReady();
+      await ensureLocationReady();
     } catch {
       setScanMessage('Location not available yet.');
       hasScannedRef.current = false;
@@ -126,12 +205,19 @@ export default function QRScanScreen() {
 
     let scannedUrl: URL;
     try {
-      new URL(data);
+      scannedUrl = new URL(data);
     } catch {
       setScanMessage('This QR code does not contain a valid web link.');
       return;
     }
 
+    const pathSegments = scannedUrl.pathname.split('/').filter(Boolean);
+    if (pathSegments.length !== 2 || pathSegments[0] !== 's') {
+      setScanMessage('This QR code is not a valid station link.');
+      return;
+    }
+
+    setActivationToken(pathSegments[1]);
     setScanMessage('Valid link found.');
 
     if (!stationId) {
@@ -152,6 +238,8 @@ export default function QRScanScreen() {
 
   const scanAgain = () => {
     hasScannedRef.current = false;
+    hasActivationRequestRef.current = false;
+    setActivationToken(null);
     setScanMessage('');
     setStation(null);
     setStationLookupStatus(stationId ? 'waiting' : 'not-found');
@@ -259,6 +347,9 @@ export default function QRScanScreen() {
           </View>
           {locationVerified && (
             <ThemedText style={styles.verifiedText}>Location Verified</ThemedText>
+          )}
+          {checkedIn && (
+            <ThemedText style={styles.checkedInText}>You&apos;re already checked in.</ThemedText>
           )}
         </View>
       </SafeAreaView>
@@ -423,6 +514,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   verifiedText: {
+    color: '#8FE3A1',
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: Spacing.two,
+    textAlign: 'center',
+  },
+  checkedInText: {
     color: '#8FE3A1',
     fontSize: 16,
     fontWeight: '700',
