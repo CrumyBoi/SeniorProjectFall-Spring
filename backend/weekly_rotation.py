@@ -10,6 +10,9 @@ from station_tokens import new_station_link
 from repos.stations_repo import get_all_stations
 from repos.tokens_repo import create_token, get_latest_active_token, replace_other_active_tokens, revoke_token
 from schema import StationCols, TokenCols
+from config import SNS_ENABLED
+from qr_delivery import purge_qr_files, upload_qr
+from sms import send_message
 
 ROTATE_AFTER = timedelta(days=6, hours=12)
 TOKEN_VALID_DAYS = 8
@@ -18,10 +21,18 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger(__name__)
 
 def send_link(phone: str, url: str) -> None:
-    # TODO: replace with real SMS provider
-    # until then this prints the link to terminal for local testing
-    # never write links to log files, they contain a live token
-    print(f"[DEV] would text {phone}: {url}")
+    name = station.get(StationCols.NAME) or "your station"
+    body = (f"KitFox: your new weekly link for {name}. Open it on each device taht will "
+            f" scan tickets, or scan the QR code. It replaces last week's link.\n{url}")
+
+    media_url = None
+    try:
+        media_url = upload_qr(url)
+    except Exception:
+        # the link still works without the QR, so send a plain text
+        logger.warning("Could not create QR image for station %s, sending link only", station.get(StationCols.ID))
+
+    send_message(station[StationCols.MANAGER_PHONE], body, media_url)
 
 def needs_rotation(station_id: str) -> bool:
     current = get_latest_active_token(station_id)
@@ -54,6 +65,15 @@ def rotate_station(station: dict) -> None:
     replace_other_active_tokens(station_id, new_token[TokenCols.ID])
 
 def run_weekly_rotation() -> int:
+    if not SMS_ENABLED:
+        # without this, links would rotate and nobody would receive the new ones
+        logger.warning("SMS is disabled, skipping rotation so no station loses its working link")
+        return 0
+    try:
+        purge_qr_files()
+    except Exception:
+        logger.exception("Could not clean up old QR images")
+        
     stations = get_all_stations()
     failures = 0
     rotated = 0
