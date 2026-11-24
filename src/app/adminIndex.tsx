@@ -36,6 +36,26 @@ export default function AdminIndex() {
   const sortedStationCounts = Object.entries(stationCounts).sort((a, b) => b[1] - a[1]);
   const maxCount = Math.max(1, ...sortedStationCounts.map(([, count]) => count));
 
+  const stationPerformance = Object.keys(stationCounts).map((stationName) => {
+    const stationEvents = events.filter(
+      (event) => getStationLabel(event.station_id) === stationName
+    );
+    const successful = stationEvents.filter((event) => event.status === 'success').length;
+    const failed = stationEvents.filter((event) => event.status === 'failed').length;
+    const successRate =
+      stationEvents.length === 0
+        ? 0
+        : Math.round((successful / stationEvents.length) * 100);
+
+    return {
+      stationName,
+      total: stationEvents.length,
+      successful,
+      failed,
+      successRate,
+    };
+  }).sort((a, b) => b.total - a.total);
+
   const handleLogout = async () => {
     const { error } = await getSupabaseClient().auth.signOut();
 
@@ -137,6 +157,28 @@ export default function AdminIndex() {
                   </View>
                 ))}
               </>
+            )}
+          </View>
+
+          <View style={styles.performanceCard}>
+            <Text style={styles.sectionTitle}>Station performance</Text>
+            {stationPerformance.length === 0 ? (
+              <Text style={styles.message}>No station data yet.</Text>
+            ) : (
+              stationPerformance.map((station) => (
+                <View key={station.stationName} style={styles.performanceRow}>
+                  <View style={styles.performanceNameColumn}>
+                    <Text style={styles.performanceStation}>{station.stationName}</Text>
+                    <Text style={styles.performanceDetail}>
+                      {station.successful} successful · {station.failed} failed
+                    </Text>
+                  </View>
+                  <View style={styles.performanceStat}>
+                    <Text style={styles.performanceValue}>{station.successRate}%</Text>
+                    <Text style={styles.performanceDetail}>success rate</Text>
+                  </View>
+                </View>
+              ))
             )}
           </View>
 
@@ -286,5 +328,43 @@ const styles = StyleSheet.create({
     color: '#d1d5db',
     fontSize: 14,
     marginBottom: 4,
+  },
+  performanceCard: {
+    backgroundColor: '#1f2937',
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#374151',
+  },
+  performanceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  performanceNameColumn: {
+    flex: 1,
+    marginRight: 10,
+  },
+  performanceStation: {
+    color: '#f9fafb',
+    fontWeight: '700',
+    fontSize: 14,
+    marginBottom: 2,
+  },
+  performanceDetail: {
+    color: '#9ca3af',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  performanceStat: {
+    alignItems: 'flex-end',
+  },
+  performanceValue: {
+    color: '#f97316',
+    fontWeight: '700',
+    fontSize: 16,
+    marginBottom: 2,
   },
 });
