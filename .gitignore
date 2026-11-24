@@ -61,3 +61,6 @@ example
 
 # generated QR images contain live tokens
 qr_cache/
+
+# demo output contains live tokens
+backend/demo_output/
