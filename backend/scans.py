@@ -24,6 +24,8 @@ def _is_expired(ticket: dict) -> bool:
 def _failure_reason(ticket: dict | None) -> str | None:
     if ticket is None:
         return "unknown_ticket"
+    if ticket[TicketCols.REDEEMED_AT] or ticket[TicketCols.STATUS] == TicketStatus.REDEEMED:
+        return "already_redeemed"
     if ticket[TicketCols.STATUS] != TicketStatus.ISSUED:
         return "ticket_not_active"
     if _is_expired(ticket):
