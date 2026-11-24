@@ -1,14 +1,18 @@
 # HTTP routes the frontend calls
 # hashing and token checks happen on the server so secrets never reach the app
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+import secrets
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from auth import COOKIE_NAME, SESSION_HOURS, activate_station, require_station
-from config import APP_ORIGIN, COOKIE_SECURE
+from config import APP_ORIGIN, COOKIE_SECURE, EPIC_API_KEY
 from repos.stations_repo import get_station
-from schema import SessionCols, StationCols
+from schema import SessionCols, StationCols, TicketCols
+from scans import process_scan
+from tickets import issue_ticket
 
 app = FastAPI()
 app.add_middleware(
@@ -21,6 +25,17 @@ app.add_middleware(
 
 class ActivateRequest(BaseModel):
     token: str
+
+class ScanRequest(BaseModel):
+    ticket_token: str = Field(min_length=20, max_length=128)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    accuracy: float | None = Field(default=None, ge=0)
+
+def _valid_api_key(provided: str | None) -> bool:
+    if not EPIC_API_KEY or not provided:
+        return False
+    return secrets.compare_digest(provided.encode(), EPIC_API_KEY.encode())
 
 def station_summary(session: dict) -> dict:
     station = get_station(session[SessionCols.STATION_ID])
@@ -54,3 +69,25 @@ def activate(body: ActivateRequest, response: Response):
 def current_station(response: Response, session: dict = Depends(require_station)):
     response.headers["Cache-Control"] = "no-store"
     return station_summary(session)
+
+@app.post("/api/scans")
+def record_scan(body: ScanRequest, response: Response, session: dict = Depends(require_station)):
+    response.headers["Cache-Control"] = "no-store"
+    # the station comes from the session cookie, never from the request body
+    return process_scan(
+        session[SessionCols.STATION_ID],
+        body.ticket_token,
+        body.latitude,
+        body.longitude,
+        body.accuracy,
+    )
+
+@app.post("/api/tickets")
+def create_ticket_for_epic(response: Response, x_api_key: str | None = Header(default=None)):
+    if not EPIC_API_KEY:
+        raise HTTPException(status_code=503, detail="Ticket issuing is not configured")
+    if not _valid_api_key(x_api_key):
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    url, ticket = issue_ticket()
+    response.headers["Cache-Control"] = "no-store"
+    return {"url": url, "expires_at": ticket[TicketCols.EXPIRES_AT]}
