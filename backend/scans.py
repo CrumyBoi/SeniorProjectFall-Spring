@@ -8,6 +8,9 @@ from repos.tickets_repo import get_ticket_by_hash, redeem_ticket
 from schema import ScanStatus, TicketCols, TicketStatus
 from station_tokens import hash_token
 
+import logging
+logger = logging.getLogger(__name__)
+
 MESSAGES = {
     "unknown_ticket": "Ticket not recognized.",
     "already_redeemed": "This ticket was already used.",
@@ -41,15 +44,18 @@ def process_scan(station_id: str, ticket_token: str,
     if reason is None and not redeem_ticket(ticket[TicketCols.ID]):
         reason = "already_redeemed"
 
-    create_scan_event(
-        status=ScanStatus.FAILED if reason else ScanStatus.SUCCESS,
-        station_id=station_id,
-        ticket_id=ticket[TicketCols.ID] if ticket else None,
-        failure_reason=reason,
-        latitude=latitude,
-        longitude=longitude,
-        gps_accuracy=accuracy,
-    )
+    try:
+        create_scan_event(
+            status=ScanStatus.FAILED if reason else ScanStatus.SUCCESS,
+            station_id=station_id,
+            ticket_id=ticket[TicketCols.ID] if ticket else None,
+            failure_reason=reason,
+            latitude=latitude,
+            longitude=longitude,
+            gps_accuracy=accuracy,
+        )
+    except Exception:
+        logger.exception("Could not save scan event for station %s", station_id)
 
     if reason:
         return {"success": False, "reason": reason, "message": MESSAGES[reason]}

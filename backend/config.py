@@ -20,13 +20,13 @@ SUPABASE_KEY = _require("SUPABASE_SERVICE_ROLE_KEY")
 # backup values for running on a local machine
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:8081")
 APP_ORIGIN = os.environ.get("APP_ORIGIN", "http://localhost:8081")
-COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
 
 ENVIRONMENT = os.environ.get("ENVIRONMENT", "development")
 IS_PRODUCTION = ENVIRONMENT == "production"
 
 # cookies are Secure by default
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", str(IS_PRODUCTION)).lower() == "true"
+
 # shared secret Epic sends in the X-API-Key header when requesting tickets
 # empty means ticket issuing is off
 EPIC_API_KEY = os.environ.get("EPIC_API_KEY", "")
