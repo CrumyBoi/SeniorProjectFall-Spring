@@ -16,9 +16,12 @@ type ScanEventRow = {
   failure_reason: string | null;
 };
 
+type SortOption = 'newest' | 'oldest' | 'station' | 'status';
+
 export default function AdminIndex() {
   const [events, setEvents] = useState<ScanEventRow[]>([]);
   const [stationNames, setStationNames] = useState<Record<string, string>>({});
+  const [sortOption, setSortOption] = useState<SortOption>('newest');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,6 +116,29 @@ export default function AdminIndex() {
     void ensureAuthenticated();
   }, []);
 
+  const sortedEvents = [...events].sort((first, second) => {
+    if (sortOption === 'station') {
+      return getStationLabel(first.station_id).localeCompare(
+        getStationLabel(second.station_id)
+      );
+    }
+
+    if (sortOption === 'status') {
+      return (first.status ?? 'unknown').localeCompare(second.status ?? 'unknown');
+    }
+
+    const firstTime = first.server_timestamp
+      ? new Date(first.server_timestamp).getTime()
+      : 0;
+    const secondTime = second.server_timestamp
+      ? new Date(second.server_timestamp).getTime()
+      : 0;
+
+    return sortOption === 'oldest'
+      ? firstTime - secondTime
+      : secondTime - firstTime;
+  });
+
   return (
     <View style={styles.container}>
       <Pressable
@@ -182,10 +208,41 @@ export default function AdminIndex() {
             )}
           </View>
 
-          {events.length === 0 ? (
+          <View style={styles.sortCard}>
+            <Text style={styles.sectionTitle}>Sort events</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.sortRow}>
+                {([
+                  ['newest', 'Newest'],
+                  ['oldest', 'Oldest'],
+                  ['station', 'Station'],
+                  ['status', 'Status'],
+                ] as const).map(([option, label]) => (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="button"
+                    onPress={() => setSortOption(option)}
+                    style={[
+                      styles.sortButton,
+                      sortOption === option && styles.sortButtonActive,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.sortButtonText,
+                        sortOption === option && styles.sortButtonTextActive,
+                      ]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+
+          {sortedEvents.length === 0 ? (
             <Text style={styles.message}>No events found.</Text>
           ) : (
-            events.map((event) => (
+            sortedEvents.map((event) => (
               <View key={event.event_id} style={styles.eventCard}>
                 <Text style={styles.eventTitle}>Event: {event.event_id}</Text>
                 <Text style={styles.eventDetail}>Station: {getStationLabel(event.station_id)}</Text>
@@ -366,5 +423,40 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
     marginBottom: 2,
+  },
+  sortCard: {
+    backgroundColor: '#1f2937',
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#374151',
+  },
+  sortRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sortButton: {
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#9ca3af',
+    backgroundColor: '#111827',
+  },
+  sortButtonActive: {
+    backgroundColor: '#f97316',
+    borderColor: '#f97316',
+  },
+  sortButtonPressed: {
+    opacity: 0.8,
+  },
+  sortButtonText: {
+    color: '#d1d5db',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  sortButtonTextActive: {
+    color: '#111827',
   },
 });
