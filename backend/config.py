@@ -18,8 +18,10 @@ SUPABASE_URL = _require("SUPABASE_URL")
 SUPABASE_KEY = _require("SUPABASE_SERVICE_ROLE_KEY")
 
 # backup values for running on a local machine
-BASE_URL = os.environ.get("BASE_URL", "http://localhost:8081")
-APP_ORIGIN = os.environ.get("APP_ORIGIN", "http://localhost:8081")
+#BASE_URL = os.environ.get("BASE_URL", "http://localhost:8081")
+#APP_ORIGIN = os.environ.get("APP_ORIGIN", "http://localhost:8081")
+BASE_URL = os.environ.get("BASE_URL", "http://<YOUR_IPv4_HERE>:8081")
+APP_ORIGIN = os.environ.get("APP_ORIGIN", "http://<YOUR_IPv4_HERE>:8081")
 
 ENVIRONMENT = os.environ.get("ENVIRONMENT", "development")
 IS_PRODUCTION = ENVIRONMENT == "production"
