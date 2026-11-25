@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-    Alert,
-    Pressable,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -67,6 +67,14 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.replace('/')}
+        style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}>
+        <Text style={styles.backArrow}>{'←'}</Text>
+        <Text style={styles.backText}>Home</Text>
+      </Pressable>
+
       <View style={styles.container}>
         <Text style={styles.title}>Admin Login</Text>
         <Text style={styles.subtitle}>Sign in to view scan events.</Text>
@@ -164,5 +172,33 @@ const styles = StyleSheet.create({
   loadingText: {
     color: '#f9fafb',
     fontSize: 16,
+  },
+  backButton: {
+    position: 'absolute',
+    top: 18,
+    left: 18,
+    zIndex: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#f9fafb',
+  },
+  backButtonPressed: {
+    opacity: 0.8,
+  },
+  backArrow: {
+    color: '#f3f4f6',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  backText: {
+    color: '#f3f4f6',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
