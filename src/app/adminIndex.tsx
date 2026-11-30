@@ -43,7 +43,9 @@ export default function AdminIndex() {
     const stationEvents = events.filter(
       (event) => getStationLabel(event.station_id) === stationName
     );
-    const successful = stationEvents.filter((event) => event.status === 'success').length;
+    const successful = stationEvents.filter(
+      (event) => event.status === 'scanned_at_station'
+    ).length;
     const failed = stationEvents.filter((event) => event.status === 'failed').length;
     const successRate =
       stationEvents.length === 0

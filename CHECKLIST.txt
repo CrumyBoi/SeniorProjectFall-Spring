@@ -20,13 +20,27 @@ Setup stuff below
 
 
 Backend startup
+
+macOS/Linux:
 cd backend
-.\.venv\Scripts\python.exe -m uvicorn api:app --host 0.0.0.0 --port 8082
+.venv/bin/python -m uvicorn api:app --host 0.0.0.0 --port 8082
+
+Windows:
+cd backend
+.venv\Scripts\python.exe -m uvicorn api:app --host 0.0.0.0 --port 8082
 
 QR generation
+
+macOS/Linux:
 cd backend
-.\.venv\Scripts\python.exe demo_tools.py station "StationNameHere"
-.\.venv\Scripts\python.exe demo_tools.py ticket
+.venv/bin/python demo_tools.py station "StationNameHere"
+.venv/bin/python demo_tools.py ticket
+
+Windows:
+cd backend
+.venv\Scripts\python.exe demo_tools.py station "StationNameHere"
+.venv\Scripts\python.exe demo_tools.py ticket
+
     this is assuming you have everything installed correctly already (if not then check the discord) then do the above ip stuff^^^
     QR codes are made and stored under .\backend\demo_output
 
