@@ -17,17 +17,21 @@ def _require(name: str) -> str:
 SUPABASE_URL = _require("SUPABASE_URL")
 SUPABASE_KEY = _require("SUPABASE_SERVICE_ROLE_KEY")
 
-# backup values for running on a local machine
+# backup values for running on a local machine (or auto-detected Vercel HTTPS domain)
 #BASE_URL = os.environ.get("BASE_URL", "http://localhost:8081")
 #APP_ORIGIN = os.environ.get("APP_ORIGIN", "http://localhost:8081")
-BASE_URL = os.environ.get("BASE_URL", "http://192.168.0.194:8082")
-APP_ORIGIN = os.environ.get("APP_ORIGIN", "http://192.168.0.194:8082")
+_vercel_host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or os.environ.get("VERCEL_URL")
+_default_origin = f"https://{_vercel_host}" if _vercel_host else "http://192.168.0.194:8082"
+
+BASE_URL = os.environ.get("BASE_URL", _default_origin)
+APP_ORIGIN = os.environ.get("APP_ORIGIN", _default_origin)
 
 ENVIRONMENT = os.environ.get("ENVIRONMENT", "development")
 IS_PRODUCTION = ENVIRONMENT == "production"
+IS_VERCEL = bool(os.environ.get("VERCEL"))
 
-# cookies are Secure by default
-COOKIE_SECURE = os.environ.get("COOKIE_SECURE", str(IS_PRODUCTION)).lower() == "true"
+# cookies are Secure by default in production and on Vercel HTTPS deployments
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", str(IS_PRODUCTION or IS_VERCEL)).lower() == "true"
 
 # shared secret Epic sends in the X-API-Key header when requesting tickets
 # empty means ticket issuing is off
