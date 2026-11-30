@@ -47,3 +47,5 @@ login: npx expo login
    You can check the installed packages with:
    ```bash
    pip list
+
+end
