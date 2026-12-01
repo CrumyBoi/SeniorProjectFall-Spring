@@ -201,6 +201,13 @@ export default function QRScanScreen() {
     setScanMessage('');
   };
 
+  // expo-camera on web captures the initial `onBarcodeScanned` callback when the scanner starts,
+  // so delegate through a ref to always read the latest session and location state.
+  const latestScanHandlerRef = useRef(handleBarcodeScanned);
+  useEffect(() => {
+    latestScanHandlerRef.current = handleBarcodeScanned;
+  });
+
   return (
     <ImageBackground
       source={require('../../assets/images/landingpagebg.png')}
@@ -226,7 +233,13 @@ export default function QRScanScreen() {
                 style={styles.camera}
                 facing="back"
                 barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                onBarcodeScanned={handleBarcodeScanned}
+                onBarcodeScanned={
+                  sessionCheckComplete
+                    ? (result) => {
+                        void latestScanHandlerRef.current(result);
+                      }
+                    : undefined
+                }
               />
             ) : (
               <View style={styles.permissionPrompt}>
