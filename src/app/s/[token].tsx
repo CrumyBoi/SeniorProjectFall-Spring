@@ -40,7 +40,7 @@ export default function StationActivationScreen() {
           throw new Error(`Station activation failed with status ${response.status}.`);
         }
 
-        router.replace('/qrscan');
+        router.replace('/');
       } catch (error: unknown) {
         console.error('Failed to activate the station link.', error);
         setMessage('Could not activate this station. Please try again later.');
