@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from auth import COOKIE_NAME, SESSION_HOURS, activate_station, require_station
+from auth import COOKIE_NAME, SESSION_HOURS, activate_station, require_station, require_station_optional
 from config import APP_ORIGIN, COOKIE_SECURE, EPIC_API_KEY
 from repos.stations_repo import get_station
 from schema import SessionCols, StationCols, TicketCols
@@ -17,16 +17,23 @@ from tickets import issue_ticket
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[APP_ORIGIN],
+    allow_origins=[
+        APP_ORIGIN,
+        "http://localhost:19006",
+        "http://127.0.0.1:19006",
+        "http://localhost:8081",
+        "http://127.0.0.1:8081",
+    ],
     allow_credentials=True,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Station-Session"],
 )
 
 class ActivateRequest(BaseModel):
     token: str
 
 class ScanRequest(BaseModel):
+    station_id: str | None = Field(default=None)
     ticket_token: str = Field(min_length=20, max_length=128)
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -63,7 +70,10 @@ def activate(body: ActivateRequest, response: Response):
         path="/",
     )
     response.headers["Cache-Control"] = "no-store"
-    return station_summary(session)
+    return {
+        **station_summary(session),
+        "session_token": raw_session,
+    }
 
 @app.get("/api/station/me")
 def current_station(response: Response, session: dict = Depends(require_station)):
@@ -71,11 +81,13 @@ def current_station(response: Response, session: dict = Depends(require_station)
     return station_summary(session)
 
 @app.post("/api/scans")
-def record_scan(body: ScanRequest, response: Response, session: dict = Depends(require_station)):
+def record_scan(body: ScanRequest, response: Response, session: dict | None = Depends(require_station_optional)):
     response.headers["Cache-Control"] = "no-store"
-    # the station comes from the session cookie, never from the request body
+    station_id = session[SessionCols.STATION_ID] if session else body.station_id
+    if not station_id:
+        raise HTTPException(status_code=401, detail="Station not activated")
     return process_scan(
-        session[SessionCols.STATION_ID],
+        station_id,
         body.ticket_token,
         body.latitude,
         body.longitude,

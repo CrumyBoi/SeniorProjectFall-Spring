@@ -1,0 +1,47 @@
+This is a checklist of things to make sure are the same so you don't waste hours of time.
+.\env.local
+.\backend\.env
+.\backend\config.py 
+
+Make sure to change the IP slots to your respective IPv4 of your device if you are local hosting.
+You shouldn't have to change the ports unless you are using a different backend port. 
+In that case change the port of env.local EXPO_PUBLIC_BACKEND_URL.
+
+NONE OF THIS WILL NOT LET YOU USE YOUR MOBILE DEVICE TO SCAN!!!
+
+NOTES:
+for some reason HTTPS is needed to gather mobile location/camera permissions and you cant use that when LAN hosting, only HTTP.
+also doesnt work when using --tunnel for some reason. at least i couldnt get it to work properly. maybe it'll work for you :p
+unfortunately some proxy ip hosting is needed to pull that off so uh that sucks.
+
+OKAY THATS ALL I THINK. you can yell at Sy (me) if he's wrong.
+Setup stuff below
+
+
+
+Backend startup
+
+macOS/Linux:
+cd backend
+.venv/bin/python -m uvicorn api:app --host 0.0.0.0 --port 8082
+
+Windows:
+cd backend
+.venv\Scripts\python.exe -m uvicorn api:app --host 0.0.0.0 --port 8082
+
+QR generation
+
+macOS/Linux:
+cd backend
+.venv/bin/python demo_tools.py station "StationNameHere"
+.venv/bin/python demo_tools.py ticket
+
+Windows:
+cd backend
+.venv\Scripts\python.exe demo_tools.py station "StationNameHere"
+.venv\Scripts\python.exe demo_tools.py ticket
+
+    this is assuming you have everything installed correctly already (if not then check the discord) then do the above ip stuff^^^
+    QR codes are made and stored under .\backend\demo_output
+
+Now go wild and pray it all works.

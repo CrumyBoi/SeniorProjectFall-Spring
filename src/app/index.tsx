@@ -32,12 +32,13 @@ export default function HomeScreen() {
             <View style={styles.codeDotThree} />
             <View style={styles.codeDotFour} />
           </View>
-
-          <ThemedText style={styles.eyebrow}>Kitfox landing page</ThemedText>
-          <ThemedText style={styles.title}>Welcome to the KitFox Station check-in</ThemedText>
-          <ThemedText style={styles.description}>
-            Press the button below to open the QR scanner.
-          </ThemedText>
+          <View style={[styles.textCard, styles.locationCard]}>
+            <ThemedText style={styles.eyebrow}>Kitfox landing page</ThemedText>
+            <ThemedText style={styles.title}>Welcome to the KitFox Station check-in</ThemedText>
+            <ThemedText style={styles.description}>
+              Press the button below to open the QR scanner.
+            </ThemedText>
+          </View>
 
           {isDesktop && (
             <View style={styles.warning}>
@@ -161,8 +162,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#F27B5B',
     borderRadius: 2,
   },
+  textCard: {
+    width: '100%',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+  },
+  headingCard: {
+    marginBottom: Spacing.four,
+  },
+  locationCard: {
+    marginTop: Spacing.three,
+  },
   eyebrow: {
-    color: '#ffffff',
+    color: '#FF9A52',
     fontSize: 18,
     fontWeight: '700',
     marginBottom: Spacing.three,
@@ -177,7 +192,7 @@ const styles = StyleSheet.create({
   },
   description: {
     color: '#C0D1C8',
-    fontSize: 16,
+    fontSize: 18,
     lineHeight: 24,
     textAlign: 'center',
     marginTop: Spacing.three,

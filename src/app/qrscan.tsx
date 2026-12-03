@@ -1,77 +1,95 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as Location from 'expo-location';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ImageBackground, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  ImageBackground,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getStationById, type Station } from '@/lib/stations';
-import { getSupabaseClient } from '@/lib/supabase';
+import { backendApiUrl } from '@/lib/backend';
 
-function getDistanceInMeters(
-  firstLatitude: number,
-  firstLongitude: number,
-  secondLatitude: number,
-  secondLongitude: number
-) {
-  const earthRadiusMeters = 6_371_000;
-  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
-  const latitudeDifference = toRadians(secondLatitude - firstLatitude);
-  const longitudeDifference = toRadians(secondLongitude - firstLongitude);
-  const haversine =
-    Math.sin(latitudeDifference / 2) ** 2 +
-    Math.cos(toRadians(firstLatitude)) *
-      Math.cos(toRadians(secondLatitude)) *
-      Math.sin(longitudeDifference / 2) ** 2;
-  const clampedHaversine = Math.min(1, Math.max(0, haversine));
+type StationSummary = {
+  station_name: string;
+  expires_at: string;
+};
 
-  return (
-    earthRadiusMeters *
-    2 *
-    Math.atan2(Math.sqrt(clampedHaversine), Math.sqrt(1 - clampedHaversine))
-  );
-}
+type ScanResult = {
+  success: boolean;
+  reason: string | null;
+  message: string;
+};
 
 export default function QRScanScreen() {
   const { width, height } = useWindowDimensions();
-  const { stationId } = useLocalSearchParams<{ stationId?: string }>();
-  const [station, setStation] = useState<Station | null>(null);
-  const [stationLookupStatus, setStationLookupStatus] = useState<
-    'waiting' | 'loading' | 'loaded' | 'not-found' | 'error'
-  >(stationId ? 'waiting' : 'not-found');
+  const [stationName, setStationName] = useState<string | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [scanMessage, setScanMessage] = useState('');
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   const [locationStatus, setLocationStatus] = useState('Requesting location permission...');
+  const [checkedIn, setCheckedIn] = useState(false);
+  const [sessionCheckError, setSessionCheckError] = useState(false);
+  const [sessionCheckComplete, setSessionCheckComplete] = useState(Platform.OS !== 'web');
   const hasRequestedLocationRef = useRef(false);
   const hasScannedRef = useRef(false);
 
-  const welcomeMessage = station
-    ? `Welcome to ${station.station_name}`
-    : stationLookupStatus === 'loading'
-      ? 'Loading station...'
-      : stationLookupStatus === 'waiting'
-        ? 'Scan a QR code to load station'
-        : stationLookupStatus === 'error'
-          ? 'Could not load station'
-          : 'No Station Found';
+  const welcomeMessage = stationName
+    ? `Welcome to ${stationName}`
+    : !sessionCheckComplete
+      ? 'Checking station session...'
+      : checkedIn
+        ? 'Station ready'
+        : 'Station not activated';
 
-  const locationVerified =
-    location !== null &&
-    station?.latitude !== null &&
-    station?.latitude !== undefined &&
-    station.longitude !== null &&
-    station.longitude !== undefined &&
-    Number.isFinite(station.latitude) &&
-    Number.isFinite(station.longitude) &&
-    getDistanceInMeters(
-      location.coords.latitude,
-      location.coords.longitude,
-      station.latitude,
-      station.longitude
-    ) <= 100;
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return;
+    }
+
+    let cancelled = false;
+    const checkStationSession = async () => {
+      try {
+        const response = await fetch(backendApiUrl('/api/station/me'), {
+          credentials: 'include',
+        });
+
+        if (response.status === 401) {
+          if (!cancelled) {
+            setCheckedIn(false);
+            setStationName(null);
+          }
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error(`Station session check failed with status ${response.status}.`);
+        }
+
+        if (!cancelled) {
+          const station = (await response.json()) as StationSummary;
+          setStationName(station.station_name);
+          setCheckedIn(true);
+        }
+      } catch (error: unknown) {
+        console.error('Failed to check the station session.', error);
+        if (!cancelled) setSessionCheckError(true);
+      } finally {
+        if (!cancelled) setSessionCheckComplete(true);
+      }
+    };
+
+    void checkStationSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (hasRequestedLocationRef.current) return;
@@ -96,102 +114,105 @@ export default function QRScanScreen() {
     void getLocationOnce();
   }, []);
 
-  const ensureLocationReady = async () => {
+  const ensureLocationReady = async (): Promise<Location.LocationObject | null> => {
     if (location) return location;
 
-    const permissionStatus = await Location.requestForegroundPermissionsAsync();
-    if (permissionStatus.status !== 'granted') {
-      setLocationStatus('Location permission was not granted.');
-      throw new Error('Location permission not granted');
-    }
+    try {
+      const permissionStatus = await Location.requestForegroundPermissionsAsync();
+      if (permissionStatus.status !== 'granted') {
+        setLocationStatus('Location permission was not granted; scan will be sent without location.');
+        return null;
+      }
 
-    const currentLocation = await Location.getCurrentPositionAsync({});
-    setLocation(currentLocation);
-    setLocationStatus('Your location is:');
-    return currentLocation;
+      const currentLocation = await Location.getCurrentPositionAsync({});
+      setLocation(currentLocation);
+      setLocationStatus('Your location is:');
+      return currentLocation;
+    } catch (error: unknown) {
+      console.error('Could not get the current location.', error);
+      setLocationStatus('Could not get current location; scan will be sent without location.');
+      return null;
+    }
   };
 
   const handleBarcodeScanned = async ({ data }: BarcodeScanningResult) => {
     if (hasScannedRef.current) return;
+
+    if (!sessionCheckComplete) {
+      setScanMessage('Checking station session. Please wait.');
+      return;
+    }
+
+    if (Platform.OS !== 'web' || !checkedIn) {
+      setScanMessage(
+        sessionCheckError
+          ? 'Could not verify the station session. Check the connection and reload.'
+          : 'Activate this station by opening its station link before scanning tickets.'
+      );
+      return;
+    }
+
     hasScannedRef.current = true;
 
-    let currentLocation: Location.LocationObject;
-    try {
-      currentLocation = await ensureLocationReady();
-    } catch {
-      setScanMessage('Location not available yet.');
-      hasScannedRef.current = false;
+    const scannedPath = data
+      .replace(/^[a-z][a-z\d+.-]*:\/\/[^/]+/i, '')
+      .split(/[?#]/, 1)[0];
+    const pathSegments = scannedPath.split('/').filter(Boolean);
+    if (pathSegments.length !== 2 || pathSegments[0] !== 't') {
+      setScanMessage('This QR code is not a valid ticket link.');
       return;
     }
 
-    let scannedUrl: URL;
     try {
-      new URL(data);
-    } catch {
-      setScanMessage('This QR code does not contain a valid web link.');
-      return;
-    }
+      const scanLocation = location ?? (await ensureLocationReady());
+      const response = await fetch(backendApiUrl('/api/scans'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticket_token: pathSegments[1],
+          latitude: scanLocation?.coords.latitude ?? null,
+          longitude: scanLocation?.coords.longitude ?? null,
+          accuracy: scanLocation?.coords.accuracy ?? null,
+        }),
+      });
 
-    setScanMessage('Valid link found.');
+      if (response.status === 401) {
+        setCheckedIn(false);
+        setStationName(null);
+        setScanMessage('Station session expired. Open the station link again.');
+        return;
+      }
 
-    if (!stationId) {
-      setStationLookupStatus('not-found');
-      return;
-    }
+      if (!response.ok) {
+        throw new Error(`Scan request failed with status ${response.status}.`);
+      }
 
-    setStationLookupStatus('loading');
-    try {
-      const result = await getStationById(stationId);
-      setStation(result);
-      setStationLookupStatus(result ? 'loaded' : 'not-found');
+      const result = (await response.json()) as ScanResult;
+      setScanMessage(result.message);
     } catch (error: unknown) {
-      console.error('Failed to retrieve station from Supabase.', error);
-      setStationLookupStatus('error');
+      console.error('Failed to submit ticket scan.', error);
+      setScanMessage('Could not submit the scan. Check the backend connection and try again.');
     }
   };
 
   const scanAgain = () => {
     hasScannedRef.current = false;
     setScanMessage('');
-    setStation(null);
-    setStationLookupStatus(stationId ? 'waiting' : 'not-found');
   };
 
-  // helper function to save sacn even in database
-  const saveScanEvent = async ({
-    patientToken,
-    stationId,
-    latitude,
-    longitude,
-    status,
-  }: {
-    patientToken: string;
-    stationId?: string | null;
-    latitude: number;
-    longitude: number;
-    status?: string;
-  }) => {
-    const { error } = await getSupabaseClient().from('scan_events').insert([
-      {
-        event_id: crypto.randomUUID(),
-        station_id: stationId ?? null,
-        patient_token: patientToken,
-        server_timestamp: new Date().toISOString(),
-        latitude,
-        longitude,
-        status: status ?? 'scanned',
-        ticket_id: null,
-        failure_reason: null,
-      },
-    ]);
-
-    if (error) throw error;
-  };
+  // expo-camera on web captures the initial `onBarcodeScanned` callback when the scanner starts,
+  // so delegate through a ref to always read the latest session and location state.
+  const latestScanHandlerRef = useRef(handleBarcodeScanned);
+  useEffect(() => {
+    latestScanHandlerRef.current = handleBarcodeScanned;
+  });
 
   return (
     <ImageBackground
-      source={require('../../assets/images/qrscanbg.png')}
+      source={require('../../assets/images/landingpagebg.png')}
       resizeMode="stretch"
+      imageStyle={styles.backgroundImage}
       style={[styles.container, { width, height }]}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.content}>
@@ -201,16 +222,24 @@ export default function QRScanScreen() {
               <ThemedText style={styles.backText}>Home</ThemedText>
             </Pressable>
           </Link>
-          <ThemedText style={styles.welcomeMessage}>{welcomeMessage}</ThemedText>
-          <ThemedText style={styles.eyebrow}>KITFOX / QUICK SCAN</ThemedText>
-          <ThemedText style={styles.title}>QR scanner</ThemedText>
+          <View style={[styles.textCard, styles.headingCard]}>
+            <ThemedText style={styles.welcomeMessage}>{welcomeMessage}</ThemedText>
+            <ThemedText style={styles.eyebrow}>KITFOX / QUICK SCAN</ThemedText>
+            <ThemedText style={styles.title}>QR Scanner</ThemedText>
+          </View>
           <View style={styles.scanFrame}>
             {permission?.granted ? (
               <CameraView
                 style={styles.camera}
                 facing="back"
                 barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                onBarcodeScanned={handleBarcodeScanned}
+                onBarcodeScanned={
+                  sessionCheckComplete
+                    ? (result) => {
+                        void latestScanHandlerRef.current(result);
+                      }
+                    : undefined
+                }
               />
             ) : (
               <View style={styles.permissionPrompt}>
@@ -247,13 +276,15 @@ export default function QRScanScreen() {
               </View>
             )}
           </View>
-          <ThemedText style={styles.locationText}>
-            {location
-              ? `${locationStatus} (${location.coords.latitude}, ${location.coords.longitude})`
-              : locationStatus}
-          </ThemedText>
-          {locationVerified && (
-            <ThemedText style={styles.verifiedText}>Location Verified</ThemedText>
+          <View style={[styles.textCard, styles.locationCard]}>
+            <ThemedText style={styles.locationText}>
+              {location
+                ? `${locationStatus} (${location.coords.latitude}, ${location.coords.longitude})`
+                : locationStatus}
+            </ThemedText>
+          </View>
+          {checkedIn && (
+            <ThemedText style={styles.checkedInText}>Station session active.</ThemedText>
           )}
         </View>
       </SafeAreaView>
@@ -262,6 +293,9 @@ export default function QRScanScreen() {
 }
 
 const styles = StyleSheet.create({
+  backgroundImage: {
+    transform: [{ scaleX: -1 }],
+  },
   container: {
     flex: 1,
   },
@@ -276,6 +310,20 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  textCard: {
+    width: '100%',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+  },
+  headingCard: {
+    marginBottom: Spacing.four,
+  },
+  locationCard: {
+    marginTop: Spacing.three,
   },
   backButton: {
     position: 'absolute',
@@ -298,20 +346,17 @@ const styles = StyleSheet.create({
     color: '#F4F0E8',
     fontSize: 18,
     fontWeight: '700',
-    marginBottom: Spacing.two,
     textAlign: 'center',
   },
   eyebrow: {
-    color: '#000000',
+    color: '#FF9A52',
     fontSize: 18,
     fontWeight: '700',
-    marginBottom: Spacing.two,
   },
   title: {
     color: '#F4F0E8',
-    fontSize: 30,
+    fontSize: 25,
     fontWeight: '700',
-    marginBottom: Spacing.four,
   },
   scanFrame: {
     width: '100%',
@@ -391,13 +436,19 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     textAlign: 'center',
   },
+  locationContainer: {
+    marginTop: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 12,
+    backgroundColor: '#666666',
+  },
   locationText: {
     color: '#F4F0E8',
     fontSize: 18,
-    marginTop: Spacing.three,
     textAlign: 'center',
   },
-  verifiedText: {
+  checkedInText: {
     color: '#8FE3A1',
     fontSize: 16,
     fontWeight: '700',
